@@ -1,0 +1,59 @@
+# 集团统一门户 BFF 配置：全部走环境变量，代码/仓库内不放任何密钥。
+# 本地默认值仅供开发联调，生产必须用环境变量覆盖（尤其 issuer / redirect-uri / 三系统地址）。
+server:
+  port: ${PORTAL_PORT:8083}
+  servlet:
+    session:
+      # BFF 模式：令牌只存服务端 Session，浏览器只拿 HttpOnly 会话 Cookie
+      timeout: ${PORTAL_SESSION_TIMEOUT:30m}
+      cookie:
+        name: SKY_PORTAL_SESSION
+        http-only: true
+        # 本地 http 联调用 Lax；生产 https 部署必须设 PORTAL_COOKIE_SECURE=true
+        secure: ${PORTAL_COOKIE_SECURE:false}
+        same-site: lax
+        path: /
+  # 令牌绝不进 URL 日志：不开启 accesslog 的 query 记录；如开启须剔除 code/state 参数
+  tomcat:
+    accesslog:
+      enabled: false
+
+spring:
+  application:
+    name: sky-portal
+  jackson:
+    default-property-inclusion: non_null
+
+portal:
+  oidc:
+    # OIDC 总开关。关闭时若同时开启 demo，则走本地演示模式（见 README，生产严禁开启 demo）
+    enabled: ${PORTAL_OIDC_ENABLED:true}
+    # Keycloak realm issuer，形如 http://localhost:8180/auth/realms/sky-group
+    # 经 nginx 时为 http://<域名>/auth/realms/sky-group，须与 Keycloak 签发 iss 完全一致
+    issuer: ${PORTAL_OIDC_ISSUER:http://localhost:8180/auth/realms/sky-group}
+    client-id: ${PORTAL_OIDC_CLIENT_ID:portal}
+    # public client + PKCE，无 client secret
+    redirect-uri: ${PORTAL_OIDC_REDIRECT_URI:http://localhost:8083/api/auth/callback}
+    post-logout-redirect-uri: ${PORTAL_POST_LOGOUT_REDIRECT_URI:http://localhost:5175/login}
+    scope: ${PORTAL_OIDC_SCOPE:openid profile email}
+  demo:
+    # 本地演示模式开关：仅当 OIDC 关闭时生效，生产必须为 false
+    enabled: ${PORTAL_DEMO_ENABLED:false}
+  systems:
+    # 三系统后端 base URL（BFF 服务端调用待办 API 用；浏览器入口地址见 frontend 环境变量）
+    ordering-base-url: ${ORDERING_BASE_URL:http://localhost:8080}
+    erp-base-url: ${ERP_BASE_URL:http://localhost:8081}
+    finance-base-url: ${FINANCE_BASE_URL:http://localhost:8082}
+    # 入口卡片跳转地址（浏览器侧）：本地直连默认订货前端 5173/admin、ERP 前端 5174、财务 8082；经 nginx 时改 /ordering 等相对路径
+    ordering-entry-url: ${ORDERING_ENTRY_URL:http://localhost:5173/admin/}
+    erp-entry-url: ${ERP_ENTRY_URL:http://localhost:5174/}
+    finance-entry-url: ${FINANCE_ENTRY_URL:http://localhost:8082/}
+  todos:
+    # 单系统待办调用超时：超时/不可达只降级该卡片为 unavailable，不整页报错
+    connect-timeout-ms: ${PORTAL_TODO_CONNECT_TIMEOUT_MS:1000}
+    read-timeout-ms: ${PORTAL_TODO_READ_TIMEOUT_MS:2000}
+
+logging:
+  level:
+    com.sky.portal: INFO
+  # 注意：禁止把 access token / id token / code 打进日志（代码中亦无此类日志）

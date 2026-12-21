@@ -1,0 +1,54 @@
+# Keycloak 单点登录（集团统一身份）
+# 版本选型：Keycloak 26.0.7（26.0 线稳定补丁版，Quarkus 发行版），固定小版本避免自动升级踩坑；
+# 升级时先在测试环境验证 realm 导入与三系统 OIDC 回调，再改此处 tag。
+# 启动：docker compose up -d   管理台：http://localhost:8180/auth/admin （经 nginx 时为 /auth/admin）
+# 首次启动自动导入 sky-group-realm.json（realm: sky-group，含 4 clients / 11 roles / 11 演示用户）。
+# 生产注意：改管理员密码、删除演示用户、KC_HOSTNAME 设真实域名并启用 https（见 README 安全口径）。
+services:
+  keycloak-db:
+    image: postgres:16-alpine
+    container_name: sky-keycloak-db
+    environment:
+      POSTGRES_DB: keycloak
+      POSTGRES_USER: keycloak
+      # 仅本地开发默认值，生产必须用 .env / 密钥管理覆盖
+      POSTGRES_PASSWORD: ${KEYCLOAK_DB_PASSWORD:-keycloak-dev-password}
+    volumes:
+      - keycloak-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U keycloak"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0.7
+    container_name: sky-keycloak
+    # start-dev 仅本地开发（放宽 https 要求）；生产改 start 并配 KC_HOSTNAME + 证书
+    command: start-dev --import-realm
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://keycloak-db:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:-keycloak-dev-password}
+      # 与 nginx /auth 路径对齐：issuer 形如 http://localhost:8180/auth/realms/sky-group
+      KC_HTTP_RELATIVE_PATH: /auth
+      KC_HTTP_ENABLED: "true"
+      KC_PROXY_HEADERS: xforwarded
+      # 初始管理员（Keycloak 26 用 KC_BOOTSTRAP_ADMIN_*）；生产必须改强密码并限制管理台来源
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin-dev-password}
+      KC_HEALTH_ENABLED: "true"
+    ports:
+      - "8180:8080"
+    volumes:
+      # realm 导入目录：仅首次启动（realm 不存在时）导入，改 JSON 后需删卷或在管理台手动导入
+      - ./sky-group-realm.json:/opt/keycloak/data/import/sky-group-realm.json:ro
+    depends_on:
+      keycloak-db:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  keycloak-db-data:

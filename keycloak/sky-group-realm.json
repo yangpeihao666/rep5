@@ -1,0 +1,786 @@
+{
+  "realm": "sky-group",
+  "displayName": "餐饮集团统一身份",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": true,
+  "editUsernameAllowed": false,
+  "bruteForceProtected": true,
+  "permanentLockout": false,
+  "maxFailureWaitSeconds": 900,
+  "failureFactor": 5,
+  "accessTokenLifespan": 300,
+  "accessTokenLifespanForImplicitFlow": 300,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 36000,
+  "offlineSessionIdleTimeout": 2592000,
+  "accessCodeLifespan": 60,
+  "roles": {
+    "realm": [
+      {
+        "name": "group-admin",
+        "description": "集团管理员：全部系统全权限"
+      },
+      {
+        "name": "hq-purchasing",
+        "description": "总部采购：订货审批与 ERP 采购"
+      },
+      {
+        "name": "area-manager",
+        "description": "区域经理：辖区门店订货与 ERP 查看"
+      },
+      {
+        "name": "store-manager",
+        "description": "店长：本店订货 + 本店财务损益查看"
+      },
+      {
+        "name": "procurement-specialist",
+        "description": "采购专员：订货与 ERP 采购执行"
+      },
+      {
+        "name": "warehouse",
+        "description": "仓库：ERP 出入库/批次库存"
+      },
+      {
+        "name": "logistics",
+        "description": "物流：ERP 配送/物流"
+      },
+      {
+        "name": "finance-accountant",
+        "description": "财务会计：财务制单"
+      },
+      {
+        "name": "finance-reviewer",
+        "description": "财务复核：财务审核"
+      },
+      {
+        "name": "cashier",
+        "description": "收银：财务收银相关"
+      },
+      {
+        "name": "executive-readonly",
+        "description": "高管只读：三系统只读"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "portal",
+      "name": "集团统一门户",
+      "enabled": true,
+      "publicClient": true,
+      "bearerOnly": false,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "frontchannelLogout": true,
+      "protocol": "openid-connect",
+      "redirectUris": [
+        "http://localhost:8083/api/auth/callback",
+        "http://localhost/portal/api/auth/callback",
+        "http://localhost:5175/*"
+      ],
+      "webOrigins": [
+        "http://localhost:5175",
+        "http://localhost:8083",
+        "http://localhost"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:5175/login##http://localhost/portal/login##http://localhost:8083/login",
+        "access.token.lifespan": "300",
+        "oauth2.device.authorization.grant.enabled": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "storeCode",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "userinfo.token.claim": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "storeCode",
+            "jsonType.label": "String",
+            "user.attribute": "storeCode"
+          }
+        },
+        {
+          "name": "regionCode",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "userinfo.token.claim": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "regionCode",
+            "jsonType.label": "String",
+            "user.attribute": "regionCode"
+          }
+        },
+        {
+          "name": "costCenter",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "userinfo.token.claim": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "costCenter",
+            "jsonType.label": "String",
+            "user.attribute": "costCenter"
+          }
+        },
+        {
+          "name": "warehouseCode",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "userinfo.token.claim": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "warehouseCode",
+            "jsonType.label": "String",
+            "user.attribute": "warehouseCode"
+          }
+        },
+        {
+          "name": "audience-ordering",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "ordering",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        },
+        {
+          "name": "audience-erp",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "erp",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        },
+        {
+          "name": "audience-finance",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "finance",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        }
+      ],
+      "defaultClientScopes": [
+        "openid",
+        "profile",
+        "email",
+        "roles"
+      ],
+      "optionalClientScopes": []
+    },
+    {
+      "clientId": "ordering",
+      "name": "集团订货系统",
+      "enabled": true,
+      "publicClient": true,
+      "bearerOnly": false,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "frontchannelLogout": true,
+      "protocol": "openid-connect",
+      "redirectUris": [
+        "http://localhost:5173/admin/",
+        "http://localhost:5173/user/",
+        "http://localhost:5173/rider/",
+        "http://localhost:8080/*",
+        "http://localhost/ordering/*"
+      ],
+      "webOrigins": [
+        "http://localhost:5173",
+        "http://localhost"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:5173/admin/##http://localhost:5173/user/##http://localhost:5173/rider/##http://localhost:8080/##http://localhost/ordering/",
+        "access.token.lifespan": "300",
+        "oauth2.device.authorization.grant.enabled": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "storeCode",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "userinfo.token.claim": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "storeCode",
+            "jsonType.label": "String",
+            "user.attribute": "storeCode"
+          }
+        },
+        {
+          "name": "regionCode",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "userinfo.token.claim": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "regionCode",
+            "jsonType.label": "String",
+            "user.attribute": "regionCode"
+          }
+        },
+        {
+          "name": "costCenter",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "userinfo.token.claim": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "costCenter",
+            "jsonType.label": "String",
+            "user.attribute": "costCenter"
+          }
+        },
+        {
+          "name": "warehouseCode",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "userinfo.token.claim": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "warehouseCode",
+            "jsonType.label": "String",
+            "user.attribute": "warehouseCode"
+          }
+        }
+      ],
+      "defaultClientScopes": [
+        "openid",
+        "profile",
+        "email",
+        "roles"
+      ],
+      "optionalClientScopes": []
+    },
+    {
+      "clientId": "erp",
+      "name": "供应链 ERP",
+      "enabled": true,
+      "publicClient": true,
+      "bearerOnly": false,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "frontchannelLogout": true,
+      "protocol": "openid-connect",
+      "redirectUris": [
+        "http://localhost:5174/",
+        "http://localhost:5174/*",
+        "http://localhost:8081/*",
+        "http://localhost/erp/*"
+      ],
+      "webOrigins": [
+        "http://localhost:5174",
+        "http://localhost"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:5174/##http://localhost:8081/##http://localhost/erp/",
+        "access.token.lifespan": "300",
+        "oauth2.device.authorization.grant.enabled": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "storeCode",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "userinfo.token.claim": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "storeCode",
+            "jsonType.label": "String",
+            "user.attribute": "storeCode"
+          }
+        },
+        {
+          "name": "regionCode",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "userinfo.token.claim": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "regionCode",
+            "jsonType.label": "String",
+            "user.attribute": "regionCode"
+          }
+        },
+        {
+          "name": "costCenter",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "userinfo.token.claim": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "costCenter",
+            "jsonType.label": "String",
+            "user.attribute": "costCenter"
+          }
+        },
+        {
+          "name": "warehouseCode",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "userinfo.token.claim": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "warehouseCode",
+            "jsonType.label": "String",
+            "user.attribute": "warehouseCode"
+          }
+        }
+      ],
+      "defaultClientScopes": [
+        "openid",
+        "profile",
+        "email",
+        "roles"
+      ],
+      "optionalClientScopes": []
+    },
+    {
+      "clientId": "finance",
+      "name": "财务系统",
+      "enabled": true,
+      "publicClient": true,
+      "bearerOnly": false,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "frontchannelLogout": true,
+      "protocol": "openid-connect",
+      "redirectUris": [
+        "http://localhost:8082/web/oidc/callback",
+        "http://localhost:8082/*",
+        "http://localhost/finance/*"
+      ],
+      "webOrigins": [
+        "http://localhost:8082",
+        "http://localhost"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:8082/##http://localhost/finance/",
+        "access.token.lifespan": "300",
+        "oauth2.device.authorization.grant.enabled": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "storeCode",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "userinfo.token.claim": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "storeCode",
+            "jsonType.label": "String",
+            "user.attribute": "storeCode"
+          }
+        },
+        {
+          "name": "regionCode",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "userinfo.token.claim": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "regionCode",
+            "jsonType.label": "String",
+            "user.attribute": "regionCode"
+          }
+        },
+        {
+          "name": "costCenter",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "userinfo.token.claim": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "costCenter",
+            "jsonType.label": "String",
+            "user.attribute": "costCenter"
+          }
+        },
+        {
+          "name": "warehouseCode",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "userinfo.token.claim": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "warehouseCode",
+            "jsonType.label": "String",
+            "user.attribute": "warehouseCode"
+          }
+        }
+      ],
+      "defaultClientScopes": [
+        "openid",
+        "profile",
+        "email",
+        "roles"
+      ],
+      "optionalClientScopes": []
+    }
+  ],
+  "users": [
+    {
+      "username": "admin",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "管理员",
+      "lastName": "集团",
+      "email": "admin@sky-group.example.com",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Demo@12345",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "group-admin"
+      ],
+      "attributes": {
+        "regionCode": [
+          "HQ"
+        ],
+        "costCenter": [
+          "CC-HQ"
+        ]
+      }
+    },
+    {
+      "username": "hq.purchasing",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "采购",
+      "lastName": "总部",
+      "email": "hq.purchasing@sky-group.example.com",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Demo@12345",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "hq-purchasing"
+      ],
+      "attributes": {
+        "regionCode": [
+          "HQ"
+        ],
+        "costCenter": [
+          "CC-PUR"
+        ]
+      }
+    },
+    {
+      "username": "area.manager",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "经理",
+      "lastName": "区域",
+      "email": "area.manager@sky-group.example.com",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Demo@12345",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "area-manager"
+      ],
+      "attributes": {
+        "storeCode": [
+          "SH001"
+        ],
+        "regionCode": [
+          "EAST"
+        ],
+        "costCenter": [
+          "CC-SH001"
+        ]
+      }
+    },
+    {
+      "username": "store.manager",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "店长",
+      "lastName": "门店",
+      "email": "store.manager@sky-group.example.com",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Demo@12345",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "store-manager"
+      ],
+      "attributes": {
+        "storeCode": [
+          "SH001"
+        ],
+        "regionCode": [
+          "EAST"
+        ],
+        "costCenter": [
+          "CC-SH001"
+        ]
+      }
+    },
+    {
+      "username": "procurement",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "专员",
+      "lastName": "采购",
+      "email": "procurement@sky-group.example.com",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Demo@12345",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "procurement-specialist"
+      ],
+      "attributes": {
+        "storeCode": [
+          "SH001"
+        ],
+        "regionCode": [
+          "EAST"
+        ],
+        "costCenter": [
+          "CC-SH001"
+        ]
+      }
+    },
+    {
+      "username": "warehouse",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "管理员",
+      "lastName": "仓库",
+      "email": "warehouse@sky-group.example.com",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Demo@12345",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "warehouse"
+      ],
+      "attributes": {
+        "warehouseCode": [
+          "WH-CENTRAL"
+        ],
+        "regionCode": [
+          "EAST"
+        ],
+        "costCenter": [
+          "CC-WH01"
+        ]
+      }
+    },
+    {
+      "username": "logistics",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "调度",
+      "lastName": "物流",
+      "email": "logistics@sky-group.example.com",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Demo@12345",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "logistics"
+      ],
+      "attributes": {
+        "warehouseCode": [
+          "WH-CENTRAL"
+        ],
+        "regionCode": [
+          "EAST"
+        ],
+        "costCenter": [
+          "CC-LOG"
+        ]
+      }
+    },
+    {
+      "username": "accountant",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "会计",
+      "lastName": "财务",
+      "email": "accountant@sky-group.example.com",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Demo@12345",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "finance-accountant"
+      ],
+      "attributes": {
+        "regionCode": [
+          "HQ"
+        ],
+        "costCenter": [
+          "CC-FIN"
+        ]
+      }
+    },
+    {
+      "username": "reviewer",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "复核",
+      "lastName": "财务",
+      "email": "reviewer@sky-group.example.com",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Demo@12345",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "finance-reviewer"
+      ],
+      "attributes": {
+        "regionCode": [
+          "HQ"
+        ],
+        "costCenter": [
+          "CC-FIN"
+        ]
+      }
+    },
+    {
+      "username": "cashier",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "收银",
+      "lastName": "门店",
+      "email": "cashier@sky-group.example.com",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Demo@12345",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "cashier"
+      ],
+      "attributes": {
+        "storeCode": [
+          "SH001"
+        ],
+        "regionCode": [
+          "EAST"
+        ],
+        "costCenter": [
+          "CC-SH001"
+        ]
+      }
+    },
+    {
+      "username": "executive",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "高管",
+      "lastName": "集团",
+      "email": "executive@sky-group.example.com",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Demo@12345",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "executive-readonly"
+      ],
+      "attributes": {
+        "regionCode": [
+          "HQ"
+        ],
+        "costCenter": [
+          "CC-EXEC"
+        ]
+      }
+    }
+  ]
+}

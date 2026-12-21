@@ -1,0 +1,110 @@
+package com.sky.portal;
+
+import com.sky.portal.config.PortalProperties;
+import com.sky.portal.portal.SystemCatalog;
+import com.sky.portal.portal.TodoAggregator;
+import org.junit.jupiter.api.Test;
+
+import java.lang.reflect.Method;
+import java.util.List;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** 待办聚合降级单测：单系统失败只降级该卡片，其余正常。 */
+class TodoAggregatorTest {
+
+    private TodoAggregator aggregator() {
+        PortalProperties props = new PortalProperties();
+        props.getSystems().setOrderingBaseUrl("http://localhost:8080");
+        props.getSystems().setErpBaseUrl("http://localhost:8081");
+        props.getSystems().setFinanceBaseUrl("http://localhost:8082");
+        props.getSystems().setOrderingEntryUrl("http://localhost:8080/");
+        props.getSystems().setErpEntryUrl("http://localhost:8081/");
+        props.getSystems().setFinanceEntryUrl("http://localhost:8082/");
+        props.getTodos().setConnectTimeoutMs(200);
+        props.getTodos().setReadTimeoutMs(500);
+        return new TodoAggregator(props, new SystemCatalog(props));
+    }
+
+    /** 通过反射注入假下游（setClientForTest 为包内可见，测试在不同包）。 */
+    private void inject(TodoAggregator agg, TodoAggregator.TodoClient client) throws Exception {
+        Method m = TodoAggregator.class.getDeclaredMethod(
+                "setClientForTest", TodoAggregator.TodoClient.class);
+        m.setAccessible(true);
+        m.invoke(agg, client);
+    }
+
+    @Test
+    void oneSystemDownDegradesOnlyThatCard() throws Exception {
+        TodoAggregator agg = aggregator();
+        inject(agg, (url, token) -> {
+            if (url.contains("8081")) {
+                throw new RuntimeException("连接被拒绝（模拟 ERP 不可达）");
+            }
+            String system = url.contains("8080") ? "ordering" : "finance";
+            return Map.of("system", system, "total", 3,
+                    "items", List.of(Map.of("title", "待处理", "count", 3, "link", "/todo")));
+        });
+
+        List<Map<String, Object>> result = agg.aggregate(List.of("group-admin"), "token-x");
+
+        assertEquals(3, result.size(), "三系统都应有结果，不整页报错");
+        assertEquals("ok", result.get(0).get("status"));
+        assertEquals(3, result.get(0).get("total"));
+        assertEquals("unavailable", result.get(1).get("status"), "ERP 应降级");
+        assertEquals(0, result.get(1).get("total"));
+        assertTrue(((List<?>) result.get(1).get("items")).isEmpty());
+        assertEquals("ok", result.get(2).get("status"), "财务不受 ERP 故障影响");
+    }
+
+    @Test
+    void allDownStillReturnsDegradedCards() throws Exception {
+        TodoAggregator agg = aggregator();
+        inject(agg, (url, token) -> {
+            throw new RuntimeException("全部不可达");
+        });
+        List<Map<String, Object>> result = agg.aggregate(List.of("group-admin"), null);
+        assertEquals(3, result.size());
+        result.forEach(r -> assertEquals("unavailable", r.get("status")));
+    }
+
+    @Test
+    void onlyVisibleSystemsAreQueried() throws Exception {
+        TodoAggregator agg = aggregator();
+        inject(agg, (url, token) -> Map.of("system", "erp", "total", 1, "items", List.of()));
+        // 仓库角色只可见 ERP，不应调用订货/财务
+        List<Map<String, Object>> result = agg.aggregate(List.of("warehouse"), "t");
+        assertEquals(1, result.size());
+        assertEquals("erp", result.get(0).get("system"));
+    }
+
+    @Test
+    void legacyResultWrappedBodyIsUnwrapped() throws Exception {
+        // 旧版订货返回 Result 包装 {code,msg,data:{system,total,items}}，BFF 兜底解包
+        TodoAggregator agg = aggregator();
+        inject(agg, (url, token) -> Map.of("code", 1, "msg", "success",
+                "data", Map.of("system", "ordering", "total", 5,
+                        "items", List.of(Map.of("title", "待审批订货单", "count", 5,
+                                "link", "/admin/#/groupRequisitions")))));
+        List<Map<String, Object>> result = agg.aggregate(List.of("store-manager"), "t");
+        // store-manager 可见订货+ERP+财务（与三系统准入对齐），三项均解包成功
+        assertEquals(3, result.size());
+        result.forEach(r -> {
+            assertEquals("ok", r.get("status"));
+            assertEquals(5, r.get("total"));
+            assertEquals(1, ((List<?>) r.get("items")).size());
+        });
+    }
+
+    @Test
+    void malformedDownstreamBodyDegradesGracefully() throws Exception {
+        TodoAggregator agg = aggregator();
+        inject(agg, (url, token) -> Map.of("unexpected", "shape"));
+        List<Map<String, Object>> result = agg.aggregate(List.of("cashier"), "t");
+        assertEquals(2, result.size(), "cashier 可见订货（只读）+财务，不可见 ERP");
+        assertEquals("ok", result.get(0).get("status"));
+        assertEquals(0, result.get(0).get("total"), "缺 total 按 0 处理，不抛错");
+    }
+}
