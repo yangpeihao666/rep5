@@ -20,12 +20,14 @@ class SystemCatalogTest {
         props.getSystems().setMesBaseUrl("http://localhost:8084");
         props.getSystems().setHrBaseUrl("http://localhost:8085");
         props.getSystems().setTmsBaseUrl("http://localhost:8086");
+        props.getSystems().setWmsBaseUrl("http://localhost:8087");
         props.getSystems().setFinanceBaseUrl("http://localhost:8082");
         props.getSystems().setOrderingEntryUrl("http://localhost:8080/");
         props.getSystems().setErpEntryUrl("http://localhost:8081/");
         props.getSystems().setMesEntryUrl("http://localhost:5176/");
         props.getSystems().setHrEntryUrl("http://localhost:8085/");
         props.getSystems().setTmsEntryUrl("http://localhost:5178/");
+        props.getSystems().setWmsEntryUrl("http://localhost:5179/");
         props.getSystems().setFinanceEntryUrl("http://localhost:8082/");
         return new SystemCatalog(props);
     }
@@ -37,15 +39,15 @@ class SystemCatalogTest {
 
     @Test
     void groupAdminAndExecutiveSeeAll() {
-        assertEquals(List.of("ordering", "erp", "mes", "hr", "tms", "finance"), visible("group-admin"));
-        assertEquals(List.of("ordering", "erp", "mes", "hr", "tms", "finance"), visible("executive-readonly"));
+        assertEquals(List.of("ordering", "erp", "mes", "hr", "tms", "wms", "finance"), visible("group-admin"));
+        assertEquals(List.of("ordering", "erp", "mes", "hr", "tms", "wms", "finance"), visible("executive-readonly"));
     }
 
     @Test
     void productionRolesSeeMesOnly() {
         // 中央厨房生产岗只进 MES，不给订货/ERP/财务卡片
         assertEquals(List.of("mes"), visible("production-manager"));
-        assertEquals(List.of("mes"), visible("operator"));
+        assertEquals(List.of("mes", "wms"), visible("operator"));
         assertEquals(List.of("mes"), visible("quality"));
         // MES 卡片地址：后端 8084 待办、前端入口 5176
         SystemCatalog.SystemDef mes = catalog().all().stream()
@@ -79,6 +81,20 @@ class SystemCatalogTest {
         assertEquals("http://localhost:5178/", tms.entryUrl);
         // 既有 logistics（订货物流配送/ERP 拣货）不自动获得 TMS 卡片，TMS 准入只认 dispatcher/driver
         assertEquals(List.of("ordering", "erp"), visible("logistics"));
+    }
+
+    @Test
+    void wmsRolesSeeWmsAndLegacyWarehouseNotAutoGranted() {
+        // 仓储管理员只进 WMS，作业员 operator 复用（MES+WMS）；WMS 卡片：后端 8087、前端 5179
+        assertEquals(List.of("wms"), visible("warehouse-admin"));
+        assertEquals(List.of("mes", "wms"), visible("operator"));
+        SystemCatalog.SystemDef wms = catalog().all().stream()
+                .filter(d -> "wms".equals(d.system)).findFirst().orElseThrow();
+        assertEquals("仓储作业 WMS", wms.displayName);
+        assertEquals("http://localhost:8087", wms.baseUrl);
+        assertEquals("http://localhost:5179/", wms.entryUrl);
+        // 既有 warehouse（ERP 仓库账）不自动扩权进 WMS
+        assertEquals(List.of("erp"), visible("warehouse"));
     }
 
     @Test
@@ -120,6 +136,6 @@ class SystemCatalogTest {
     void multipleRolesUnion() {
         assertEquals(List.of("ordering", "erp", "hr", "finance"),
                 visible("warehouse", "cashier", "store-manager"));
-        assertEquals(List.of("erp", "mes"), visible("warehouse", "operator"));
+        assertEquals(List.of("erp", "mes", "wms"), visible("warehouse", "operator"));
     }
 }

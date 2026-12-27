@@ -49,6 +49,8 @@ portal:
     hr-base-url: ${HR_BASE_URL:http://localhost:8085}
     # 物流配送 TMS 后端 8086：待办聚合自动含 tms（GET /api/portal/todos 同契约）
     tms-base-url: ${TMS_BASE_URL:http://localhost:8086}
+    # 仓储作业 WMS 后端 8087：待办聚合自动含 wms（GET /api/portal/todos 同契约，降级不拖垮聚合）
+    wms-base-url: ${WMS_BASE_URL:http://localhost:8087}
     finance-base-url: ${FINANCE_BASE_URL:http://localhost:8082}
     # 入口卡片跳转地址（浏览器侧）：本地直连默认订货前端 5173/admin、ERP 前端 5174、MES 前端 5176、HR 8085、TMS 前端 5178、财务 8082；经 nginx 时改 /ordering、/mes、/hr、/tms 等相对路径
     ordering-entry-url: ${ORDERING_ENTRY_URL:http://localhost:5173/admin/}
@@ -58,6 +60,8 @@ portal:
     hr-entry-url: ${HR_ENTRY_URL:http://localhost:8085/}
     # TMS 入口默认前端 5178；经 nginx 改 /tms/
     tms-entry-url: ${TMS_ENTRY_URL:http://localhost:5178/}
+    # WMS 入口默认前端 5179；经 nginx 改 /wms/
+    wms-entry-url: ${WMS_ENTRY_URL:http://localhost:5179/}
     finance-entry-url: ${FINANCE_ENTRY_URL:http://localhost:8082/}
   todos:
     # 单系统待办调用超时：超时/不可达只降级该卡片为 unavailable，不整页报错

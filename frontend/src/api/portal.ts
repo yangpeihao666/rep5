@@ -15,7 +15,7 @@ export interface Me {
 }
 
 export interface SystemCard {
-  system: 'ordering' | 'erp' | 'mes' | 'hr' | 'tms' | 'finance'
+  system: 'ordering' | 'erp' | 'mes' | 'hr' | 'tms' | 'wms' | 'finance'
   displayName: string
   description: string
   entryUrl: string
@@ -82,7 +82,7 @@ export async function demoLogin(role: string): Promise<boolean> {
  * 仅供前端单测与无 BFF 时的降级展示参考；权威过滤在 BFF，前端隐藏不等于权限控制。
  */
 export const ROLE_VISIBLE_SYSTEMS: Record<string, string[]> = {
-  'group-admin': ['ordering', 'erp', 'mes', 'hr', 'tms', 'finance'],
+  'group-admin': ['ordering', 'erp', 'mes', 'hr', 'tms', 'wms', 'finance'],
   'hq-purchasing': ['ordering', 'erp'],
   'area-manager': ['ordering', 'erp'],
   // 店长复用进 HR 做本店排班审批（与 BFF SystemCatalog 同口径）
@@ -92,7 +92,8 @@ export const ROLE_VISIBLE_SYSTEMS: Record<string, string[]> = {
   logistics: ['erp'],
   // 中央厨房生产岗只进 MES（与 BFF SystemCatalog 同口径）
   'production-manager': ['mes'],
-  operator: ['mes'],
+  // operator 复用：MES 操作工 + WMS 仓储作业员（与 BFF/WMS 本地角色同名直映）
+  operator: ['mes', 'wms'],
   quality: ['mes'],
   // 人事岗/普通员工只进 HR（与 BFF SystemCatalog 同口径）
   'hr-admin': ['hr'],
@@ -100,14 +101,17 @@ export const ROLE_VISIBLE_SYSTEMS: Record<string, string[]> = {
   // 调度/司机只进 TMS（与 BFF SystemCatalog 同口径）
   dispatcher: ['tms'],
   driver: ['tms'],
+  // 仓储管理员只进 WMS（与 BFF 同口径）；既有 warehouse（ERP 仓库账）
+  // 不自动扩权进 WMS，作业员复用 operator（见上）
+  'warehouse-admin': ['wms'],
   'finance-accountant': ['finance'],
   'finance-reviewer': ['finance'],
   cashier: ['finance'],
-  'executive-readonly': ['ordering', 'erp', 'mes', 'hr', 'tms', 'finance'],
+  'executive-readonly': ['ordering', 'erp', 'mes', 'hr', 'tms', 'wms', 'finance'],
 }
 
 export function visibleSystemsForRoles(roles: string[]): string[] {
-  const order = ['ordering', 'erp', 'mes', 'hr', 'tms', 'finance']
+  const order = ['ordering', 'erp', 'mes', 'hr', 'tms', 'wms', 'finance']
   const set = new Set<string>()
   for (const role of roles) {
     for (const s of ROLE_VISIBLE_SYSTEMS[role] ?? []) set.add(s)

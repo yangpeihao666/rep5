@@ -11,7 +11,7 @@
 | 身份中心 | Keycloak **26.0.7**（26.0 线稳定补丁，固定 tag）+ PostgreSQL 16 | 开源 OIDC 标准实现，realm 导入即用；固定小版本防自动升级 |
 | 门户 BFF | Spring Boot **2.7.3**（与三系统同代 2.7.x）+ **Java 17** | Java 17 与 ERP 一致；门户为新建无历史包袱，财务保持 Java 11 不受影响 |
 | 门户前端 | **Vue 3 + Vite + TypeScript** | 与订货系统同栈，零学习成本；页面轻量故不引 Element Plus |
-| 代理 | nginx 样例 `nginx/sky-group.conf` | 八路子路径统一入口（含 /mes、/hr、/tms） |
+| 代理 | nginx 样例 `nginx/sky-group.conf` | 九路子路径统一入口（含 /mes、/hr、/tms、/wms） |
 
 BFF 模式：浏览器只拿 HttpOnly 会话 Cookie，access/id token 只存服务端 Session，前端 JS 永不接触令牌。
 
@@ -21,7 +21,7 @@ BFF 模式：浏览器只拿 HttpOnly 会话 Cookie，access/id token 只存服�
                          ┌──────────── Keycloak 26.0.7 (:8180, /auth) ────────────┐
                          │  realm: sky-group                                        │
                          │  clients: portal / ordering / erp / mes / hr / tms / finance (public+PKCE，portal 带各系统 audience mapper)│
-                         │  roles: 18 个 realm roles（含 MES 生产岗 3 个、HR 2 个、TMS 调度/司机 2 个），用户属性 storeCode 等 │
+                         │  roles: 19 个 realm roles（含 MES 生产岗 3 个、HR 2 个、TMS 2 个、WMS 仓储管理员 1 个，作业员复用 operator），用户属性 storeCode 等 │
                          └───────▲───────────────▲──────────────▲─────────────▲─────┘
                     OIDC 授权码+PKCE│               │              │             │
    浏览器 ──► 门户前端 (5175 dev / nginx /portal/)   │              │             │
@@ -45,7 +45,7 @@ BFF 模式：浏览器只拿 HttpOnly 会话 Cookie，access/id token 只存服�
 sky-portal/
 ├── keycloak/
 │   ├── docker-compose.yml      # Keycloak + PostgreSQL，首次启动导入 realm
-│   └── sky-group-realm.json    # realm: 7 clients / 18 roles / 18 演示用户（含 MES、HR 与 TMS）
+│   └── sky-group-realm.json    # realm: 8 clients / 19 roles / 19 演示用户（含 MES、HR、TMS 与 WMS）
 ├── backend/                    # 门户 BFF（Spring Boot 2.7.3, Java 17, :8083）
 │   └── src/main/java/com/sky/portal/
 │       ├── oidc/               # PKCE/state/nonce、登录回调、id_token 验签、统一退出
@@ -102,7 +102,7 @@ MES 校验 aud 含 mes 或 azp=mes，HR 校验 aud 含 hr 或 azp=hr，TMS 校�
 
 | 账号 | 角色 | storeCode | regionCode | warehouseCode | costCenter | 可见卡片（=实际准入） |
 |---|---|---|---|---|---|---|
-| admin | group-admin | — | HQ | — | CC-HQ | 订货+ERP+MES+HR+TMS+财务 |
+| admin | group-admin | — | HQ | — | CC-HQ | 订货+ERP+MES+HR+TMS+WMS+财务 |
 | hq.purchasing | hq-purchasing | — | HQ | — | CC-PUR | 订货+ERP |
 | area.manager | area-manager | SH001 | EAST | — | CC-SH001 | 订货+ERP |
 | store.manager | store-manager | SH001 | EAST | — | CC-SH001 | 订货+ERP+HR+财务 |
@@ -110,7 +110,7 @@ MES 校验 aud 含 mes 或 azp=mes，HR 校验 aud 含 hr 或 azp=hr，TMS 校�
 | warehouse | warehouse | — | EAST | WH-CENTRAL | CC-WH01 | ERP |
 | logistics | logistics | — | EAST | WH-CENTRAL | CC-LOG | 订货+ERP |
 | production.manager | production-manager | — | EAST | WH-CENTRAL | CC-MES | MES |
-| operator | operator | — | EAST | WH-CENTRAL | CC-MES | MES |
+| operator | operator | — | EAST | WH-CENTRAL | CC-MES | MES+WMS |
 | quality | quality | — | EAST | WH-CENTRAL | CC-MES | MES |
 | accountant | finance-accountant | — | HQ | — | CC-FIN | 订货（只读）+ERP（只读）+财务 |
 | reviewer | finance-reviewer | — | HQ | — | CC-FIN | 订货（只读）+ERP（只读）+财务 |
@@ -119,7 +119,8 @@ MES 校验 aud 含 mes 或 azp=mes，HR 校验 aud 含 hr 或 azp=hr，TMS 校�
 | employee | employee | SH001 | EAST | — | CC-SH001 | HR |
 | dispatcher | dispatcher | — | EAST | WH-CENTRAL | CC-LOG | TMS |
 | driver | driver | — | EAST | WH-CENTRAL | CC-LOG | TMS |
-| executive | executive-readonly | — | HQ | — | CC-EXEC | 订货+ERP+MES+HR+TMS+财务（只读） |
+| warehouse.admin | warehouse-admin | — | EAST | WH-CENTRAL | CC-WH01 | WMS |
+| executive | executive-readonly | — | HQ | — | CC-EXEC | 订货+ERP+MES+HR+TMS+WMS+财务（只读） |
 
 卡片可见性规则（BFF `SystemCatalog` 为权威，前端只渲染；与三系统实际准入对齐，
 可见即可入、不可见即被该系统明确拒绝）：
@@ -133,6 +134,10 @@ executive-readonly（人事数据敏感，其余角色无卡片）；
 TMS=dispatcher（调度）/driver（司机）/group-admin/executive-readonly
 （配送现场系统，其余角色无卡片；既有 logistics 是订货物流配送/ERP 拣货，
 不自动获得 TMS 卡片，TMS 准入只认 dispatcher/driver）；
+WMS=warehouse-admin（仓储管理员）/operator（作业员，复用既有现场作业
+角色，与 WMS 本地 OPERATOR 同名直映）/group-admin/executive-readonly
+（仓内作业系统，其余角色无卡片；既有 warehouse 是 ERP 仓库账角色，
+不自动扩权进 WMS，仓储管理权限须另行授予 warehouse-admin）；
 财务=group-admin/finance-accountant/finance-reviewer/cashier/executive-readonly/store-manager。
 无匹配角色无卡片，不默认放行。
 前提：订货要求同名本地员工档案 + 集团角色交集（不自动建档），ERP 允许虚拟用户
@@ -304,9 +309,41 @@ HR 待办 `system` 固定为 `hr`、TMS 待办 `system` 固定为 `tms`；
   `docs/集团内部订货系统设计.md` TMS 节）；门户只做入口/待办/SSO，
   不经手配送数据。
 
+## WMS 接入增量（仓储作业，存量最小扩展）
+
+- **入口与待办**：`SystemCatalog` 新增 `wms`（仓储作业 WMS，后端 base
+  `WMS_BASE_URL` 默认 http://localhost:8087、入口 `WMS_ENTRY_URL` 默认
+  http://localhost:5179/，经 nginx 改 `/wms/`）；可见角色
+  warehouse-admin/operator/group-admin/executive-readonly。
+  待办聚合自动含 WMS：BFF 带 portal token 调
+  `GET http://localhost:8087/api/portal/todos`（顶层
+  `{system:"wms",total,items}`，items 含待上架/波次待拣/盘点差异待审/
+  效期预警，link 为 WMS 前端相对路径）；WMS 未起/超时只降级该项为
+  unavailable，不拖垮其余系统聚合（与 MES/HR/TMS 同降级口径）。
+- **角色口径**：仓储管理员新增 `warehouse-admin`（库位/波次/盘点差异
+  审核）；作业员复用既有 `operator`（上架/拣货/盘点执行，与 WMS 本地
+  OPERATOR 同名直映，MES 操作工同为现场执行岗）；既有 `warehouse`
+  （ERP 仓库账）不自动获得 WMS 卡片（仿 logistics 不自动进 TMS 先例），
+  仓储管理权限须另行授予 warehouse-admin。
+- **Keycloak**：realm 增 client `wms`（public + PKCE S256，redirect 预置
+  8087/5179 与 `http://localhost/wms/*`，属性 mapper 四件套 +
+  audience `aud=wms` + realm-roles mapper，沿用 tms client 结构）、
+  角色 warehouse-admin（operator 为既有角色复用）、演示用户
+  warehouse.admin（warehouseCode=WH-CENTRAL、
+  regionCode=EAST、costCenter=CC-WH01，占位密码 Demo@12345）；
+  portal client 另加 audience-wms mapper（BFF 用 portal token 调 WMS
+  待办，WMS 校验 aud 含 wms 或 azp=wms）。nginx 样例加 `/wms/` → 8087。
+  存量 realm 须删卷重导（核对 8 clients / 19 roles / 19 演示用户）
+  或管理台手动补同上各项，口径同 TMS 增量。
+- **跨系统联动**：WMS 发 `wms-events`
+  （PUTAWAY_COMPLETED/PICKING_COMPLETED/STOCKTAKE_DIFF/BATCH_FROZEN），
+  ERP 消费记账/冻结（见 sky-supply-erp README WMS 节与 sky-wms
+  `docs/设计说明.md` 事件契约）；集货完成通知 TMS 只做契约声明
+  （TMS 侧模拟入口，见 sky-wms 设计说明），门户只做入口/待办/SSO。
+
 ## 安全口径
 
-- **PKCE S256**：7 个 client 均为 public client + 强制 PKCE，关闭 implicit / direct access grants；
+- **PKCE S256**：8 个 client 均为 public client + 强制 PKCE，关闭 implicit / direct access grants；
   code_verifier 只存服务端 Session。
 - **state / nonce**：登录时随机生成存 Session，回调常量时间比较校验，一次性用后即清，fail-closed。
 - **id_token 验签**：JWKS RS256 + iss/aud/exp 精确匹配 + nonce；access token 由三系统各自验签。
@@ -392,6 +429,9 @@ cd frontend && npm run typecheck && npm test && npm run build
   配送费消费、订货侧已接签收/异常收货提醒，TMS 本体（8086/5178）由其自身
   实现 `/api/portal/todos` 顶层契约与 delivery-events 后待办卡片自动变 ok，
   未起时只降级该卡。
+- WMS 为存量最小扩展：门户侧已接入口/待办/角色，ERP 侧已接 wms-events
+  消费，WMS 本体（8087/5179）由其自身实现 `/api/portal/todos` 顶层契约
+  与 wms-events Outbox 后待办卡片自动变 ok，未起时只降级该卡。
 - access token 5 分钟过期后门户待办会降级（未做 refresh token 续期）；长会话场景后续加 refresh 轮换。
 - 前端生产托管方式（nginx 静态 vs BFF 同源）二选一待部署时定，样例已注明两种。
 - Keycloak 生产模式（`start` + 证书 + KC_HOSTNAME）未在本地验证，仅样例注释。

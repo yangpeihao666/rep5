@@ -22,12 +22,14 @@ class TodoAggregatorTest {
         props.getSystems().setMesBaseUrl("http://localhost:8084");
         props.getSystems().setHrBaseUrl("http://localhost:8085");
         props.getSystems().setTmsBaseUrl("http://localhost:8086");
+        props.getSystems().setWmsBaseUrl("http://localhost:8087");
         props.getSystems().setFinanceBaseUrl("http://localhost:8082");
         props.getSystems().setOrderingEntryUrl("http://localhost:8080/");
         props.getSystems().setErpEntryUrl("http://localhost:8081/");
         props.getSystems().setMesEntryUrl("http://localhost:5176/");
         props.getSystems().setHrEntryUrl("http://localhost:8085/");
         props.getSystems().setTmsEntryUrl("http://localhost:5178/");
+        props.getSystems().setWmsEntryUrl("http://localhost:5179/");
         props.getSystems().setFinanceEntryUrl("http://localhost:8082/");
         props.getTodos().setConnectTimeoutMs(200);
         props.getTodos().setReadTimeoutMs(500);
@@ -52,14 +54,15 @@ class TodoAggregatorTest {
             String system = url.contains("8080") ? "ordering"
                     : url.contains("8084") ? "mes"
                     : url.contains("8085") ? "hr"
-                    : url.contains("8086") ? "tms" : "finance";
+                    : url.contains("8086") ? "tms"
+                    : url.contains("8087") ? "wms" : "finance";
             return Map.of("system", system, "total", 3,
                     "items", List.of(Map.of("title", "待处理", "count", 3, "link", "/todo")));
         });
 
         List<Map<String, Object>> result = agg.aggregate(List.of("group-admin"), "token-x");
 
-        assertEquals(6, result.size(), "六系统都应有结果，不整页报错");
+        assertEquals(7, result.size(), "七系统都应有结果，不整页报错");
         assertEquals("ok", result.get(0).get("status"));
         assertEquals(3, result.get(0).get("total"));
         assertEquals("unavailable", result.get(1).get("status"), "ERP 应降级");
@@ -71,7 +74,9 @@ class TodoAggregatorTest {
         assertEquals("ok", result.get(3).get("status"), "HR 不受 ERP 故障影响");
         assertEquals("tms", result.get(4).get("system"), "待办聚合自动含 TMS");
         assertEquals("ok", result.get(4).get("status"), "TMS 不受 ERP 故障影响");
-        assertEquals("ok", result.get(5).get("status"), "财务不受 ERP 故障影响");
+        assertEquals("wms", result.get(5).get("system"), "待办聚合自动含 WMS");
+        assertEquals("ok", result.get(5).get("status"), "WMS 不受 ERP 故障影响");
+        assertEquals("ok", result.get(6).get("status"), "财务不受 ERP 故障影响");
     }
 
     @Test
@@ -81,7 +86,7 @@ class TodoAggregatorTest {
             throw new RuntimeException("全部不可达");
         });
         List<Map<String, Object>> result = agg.aggregate(List.of("group-admin"), null);
-        assertEquals(6, result.size());
+        assertEquals(7, result.size());
         result.forEach(r -> assertEquals("unavailable", r.get("status")));
     }
 
@@ -141,6 +146,33 @@ class TodoAggregatorTest {
         assertEquals("tms", result.get(0).get("system"));
         assertEquals("物流配送 TMS", result.get(0).get("displayName"));
         assertEquals(2, result.get(0).get("total"));
+    }
+
+    @Test
+    void warehouseAdminQueriesWmsTodosOnlyAndWmsDownDegrades() throws Exception {
+        TodoAggregator agg = aggregator();
+        inject(agg, (url, token) -> {
+            // 只应调用 WMS 后端 8087 的待办接口（待上架/波次待拣/盘点差异待审/效期预警）
+            assertTrue(url.startsWith("http://localhost:8087/api/portal/todos"), url);
+            return Map.of("system", "wms", "total", 4,
+                    "items", List.of(
+                            Map.of("title", "待上架", "count", 1, "link", "/putaway"),
+                            Map.of("title", "波次待拣", "count", 1, "link", "/waves"),
+                            Map.of("title", "盘点差异待审", "count", 1, "link", "/stocktakes"),
+                            Map.of("title", "效期预警", "count", 1, "link", "/expiry")));
+        });
+        List<Map<String, Object>> result = agg.aggregate(List.of("warehouse-admin"), "t");
+        assertEquals(1, result.size());
+        assertEquals("wms", result.get(0).get("system"));
+        assertEquals("仓储作业 WMS", result.get(0).get("displayName"));
+        assertEquals(4, result.get(0).get("total"));
+        // WMS 不可达只降级 WMS 一项，聚合恒返回（不拖垮整页）
+        inject(agg, (url, token) -> { throw new RuntimeException("WMS 未启动"); });
+        List<Map<String, Object>> degraded = agg.aggregate(List.of("group-admin"), "t");
+        assertEquals(7, degraded.size());
+        assertEquals("unavailable", degraded.get(5).get("status"));
+        assertEquals("unavailable", degraded.get(0).get("status"),
+                "本用例全部下游都抛错，故每项各自降级、聚合仍返回");
     }
 
     @Test

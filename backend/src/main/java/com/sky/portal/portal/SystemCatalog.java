@@ -26,6 +26,12 @@ import java.util.Set;
  * - TMS tms      ：调度 dispatcher（排线/派车/异常处置）+ 司机 driver（本人配送任务）
  *   + 集团管理员 + 高管只读；其余角色无卡片（配送现场系统，门店收货提醒走订货
  *   待办、配送费走财务凭证，不对门店/采购/财务岗开放 TMS 本体）
+ * - WMS wms      ：仓储管理员 warehouse-admin（库位/波次/盘点审核）+ 作业员
+ *   operator（上架/拣货/盘点执行，复用既有现场作业角色，与 WMS 本地
+ *   OPERATOR 同名直映）+ 集团管理员 + 高管只读；其余角色无卡片
+ *   （仓内作业系统）。既有 warehouse 是 ERP 仓库账角色，不自动扩权进
+ *   WMS（仿 TMS 的 logistics 不自动进 TMS 先例）；仓储管理权限须另行
+ *   授予 warehouse-admin。
  * - 财务 finance ：集团管理员、财务会计、财务复核、收银、高管只读、店长（本店损益只读）；
  *   hq-purchasing/area-manager/procurement-specialist/warehouse/logistics 明确拒绝
  * 前提：订货须有同名本地员工档案且集团角色交集非空（见门户 README 启动验证步骤），
@@ -36,7 +42,7 @@ import java.util.Set;
 public class SystemCatalog {
 
     public static class SystemDef {
-        public final String system;       // ordering / erp / mes / hr / tms / finance
+        public final String system;       // ordering / erp / mes / hr / tms / wms / finance
         public final String displayName;  // 中文名
         public final String description;
         public final String baseUrl;      // BFF 服务端调待办 API 用
@@ -103,6 +109,11 @@ public class SystemCatalog {
                 s.getTmsBaseUrl(), s.getTmsEntryUrl(),
                 Set.of("dispatcher", "driver",
                         "group-admin", "executive-readonly")));
+        all.add(new SystemDef("wms", "仓储作业 WMS",
+                "库位管理、收货上架、波次拣货、盘点与效期预警",
+                s.getWmsBaseUrl(), s.getWmsEntryUrl(),
+                Set.of("warehouse-admin", "operator",
+                        "group-admin", "executive-readonly")));
         all.add(new SystemDef("finance", "财务系统",
                 "总账凭证、应付三单匹配、门店损益与预算",
                 s.getFinanceBaseUrl(), s.getFinanceEntryUrl(),
@@ -110,7 +121,7 @@ public class SystemCatalog {
                         "cashier", "executive-readonly", "store-manager")));
     }
 
-    /** 当前用户可见的系统（保持订货→ERP→MES→HR→TMS→财务顺序）。 */
+    /** 当前用户可见的系统（保持订货→ERP→MES→HR→TMS→WMS→财务顺序）。 */
     public List<SystemDef> visibleSystems(List<String> roles) {
         List<SystemDef> out = new ArrayList<>();
         for (SystemDef d : all) {
@@ -129,5 +140,6 @@ public class SystemCatalog {
             "procurement-specialist", "warehouse", "logistics",
             "production-manager", "operator", "quality",
             "finance-accountant", "finance-reviewer", "cashier",
-            "hr-admin", "employee", "dispatcher", "driver", "executive-readonly");
+            "hr-admin", "employee", "dispatcher", "driver",
+            "warehouse-admin", "executive-readonly");
 }

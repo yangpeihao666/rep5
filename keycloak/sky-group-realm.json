@@ -89,6 +89,10 @@
         "description": "司机：物流配送 TMS 本人配送任务、签收与异常上报"
       },
       {
+        "name": "warehouse-admin",
+        "description": "仓储管理员：WMS 库位/波次/盘点差异审核与效期处置（不由 ERP warehouse 角色自动获得；作业员复用 operator）"
+      },
+      {
         "name": "executive-readonly",
         "description": "高管只读：各系统只读（含中央厨房 MES 与人事考勤 HR）"
       }
@@ -231,6 +235,17 @@
           "consentRequired": false,
           "config": {
             "included.custom.audience": "tms",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        },
+        {
+          "name": "audience-wms",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "wms",
             "id.token.claim": "false",
             "access.token.claim": "true"
           }
@@ -848,6 +863,127 @@
       "optionalClientScopes": []
     },
     {
+      "clientId": "wms",
+      "name": "仓储作业 WMS",
+      "enabled": true,
+      "publicClient": true,
+      "bearerOnly": false,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "frontchannelLogout": true,
+      "protocol": "openid-connect",
+      "redirectUris": [
+        "http://localhost:8087/",
+        "http://localhost:8087/*",
+        "http://localhost:5179/",
+        "http://localhost:5179/*",
+        "http://localhost/wms/*"
+      ],
+      "webOrigins": [
+        "http://localhost:8087",
+        "http://localhost:5179",
+        "http://localhost"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:8087/##http://localhost:5179/##http://localhost/wms/",
+        "access.token.lifespan": "300",
+        "oauth2.device.authorization.grant.enabled": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "storeCode",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "userinfo.token.claim": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "storeCode",
+            "jsonType.label": "String",
+            "user.attribute": "storeCode"
+          }
+        },
+        {
+          "name": "regionCode",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "userinfo.token.claim": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "regionCode",
+            "jsonType.label": "String",
+            "user.attribute": "regionCode"
+          }
+        },
+        {
+          "name": "costCenter",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "userinfo.token.claim": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "costCenter",
+            "jsonType.label": "String",
+            "user.attribute": "costCenter"
+          }
+        },
+        {
+          "name": "warehouseCode",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "userinfo.token.claim": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "warehouseCode",
+            "jsonType.label": "String",
+            "user.attribute": "warehouseCode"
+          }
+        },
+        {
+          "name": "audience-wms",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "wms",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        },
+        {
+          "name": "realm-roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "multivalued": "true",
+            "userinfo.token.claim": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "realm_access.roles",
+            "jsonType.label": "String"
+          }
+        }
+      ],
+      "defaultClientScopes": [
+        "openid",
+        "profile",
+        "email",
+        "roles"
+      ],
+      "optionalClientScopes": []
+    },
+    {
       "clientId": "finance",
       "name": "财务系统",
       "enabled": true,
@@ -1431,6 +1567,35 @@
         ],
         "costCenter": [
           "CC-LOG"
+        ]
+      }
+    },
+    {
+      "username": "warehouse.admin",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "管理员",
+      "lastName": "仓储",
+      "email": "warehouse.admin@sky-group.example.com",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Demo@12345",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "warehouse-admin"
+      ],
+      "attributes": {
+        "warehouseCode": [
+          "WH-CENTRAL"
+        ],
+        "regionCode": [
+          "EAST"
+        ],
+        "costCenter": [
+          "CC-WH01"
         ]
       }
     },

@@ -4,13 +4,14 @@ import { visibleSystemsForRoles } from '../api/portal'
 // 前端角色显隐镜像与 BFF SystemCatalog 同口径（权威在 BFF，此处防口径漂移）
 describe('visibleSystemsForRoles', () => {
   it('集团管理员与高管只读看全部', () => {
-    expect(visibleSystemsForRoles(['group-admin'])).toEqual(['ordering', 'erp', 'mes', 'hr', 'tms', 'finance'])
+    expect(visibleSystemsForRoles(['group-admin'])).toEqual(['ordering', 'erp', 'mes', 'hr', 'tms', 'wms', 'finance'])
     expect(visibleSystemsForRoles(['executive-readonly'])).toEqual([
       'ordering',
       'erp',
       'mes',
       'hr',
       'tms',
+      'wms',
       'finance',
     ])
   })
@@ -25,7 +26,7 @@ describe('visibleSystemsForRoles', () => {
 
   it('中央厨房生产岗只看 MES', () => {
     expect(visibleSystemsForRoles(['production-manager'])).toEqual(['mes'])
-    expect(visibleSystemsForRoles(['operator'])).toEqual(['mes'])
+    expect(visibleSystemsForRoles(['operator'])).toEqual(['mes', 'wms'])
     expect(visibleSystemsForRoles(['quality'])).toEqual(['mes'])
   })
 
@@ -37,6 +38,12 @@ describe('visibleSystemsForRoles', () => {
   it('调度/司机只看 TMS', () => {
     expect(visibleSystemsForRoles(['dispatcher'])).toEqual(['tms'])
     expect(visibleSystemsForRoles(['driver'])).toEqual(['tms'])
+  })
+
+  it('仓储管理员只看 WMS，operator 复用 MES+WMS，旧 warehouse 不自动扩权', () => {
+    expect(visibleSystemsForRoles(['warehouse-admin'])).toEqual(['wms'])
+    expect(visibleSystemsForRoles(['operator'])).toEqual(['mes', 'wms'])
+    expect(visibleSystemsForRoles(['warehouse'])).toEqual(['erp'])
   })
 
   it('采购类看订货+ERP', () => {

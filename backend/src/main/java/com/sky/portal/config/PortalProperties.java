@@ -57,12 +57,15 @@ public class PortalProperties {
         private String hrBaseUrl;
         // 物流配送 TMS：后端 8086（待办 API），前端入口 5178
         private String tmsBaseUrl;
+        // 仓储作业 WMS：后端 8087（待办 API），前端入口 5179
+        private String wmsBaseUrl;
         private String financeBaseUrl;
         private String orderingEntryUrl;
         private String erpEntryUrl;
         private String mesEntryUrl;
         private String hrEntryUrl;
         private String tmsEntryUrl;
+        private String wmsEntryUrl;
         private String financeEntryUrl;
         public String getOrderingBaseUrl() { return orderingBaseUrl; }
         public void setOrderingBaseUrl(String v) { this.orderingBaseUrl = v; }
@@ -86,6 +89,10 @@ public class PortalProperties {
         public void setTmsBaseUrl(String v) { this.tmsBaseUrl = v; }
         public String getTmsEntryUrl() { return tmsEntryUrl; }
         public void setTmsEntryUrl(String v) { this.tmsEntryUrl = v; }
+        public String getWmsBaseUrl() { return wmsBaseUrl; }
+        public void setWmsBaseUrl(String v) { this.wmsBaseUrl = v; }
+        public String getWmsEntryUrl() { return wmsEntryUrl; }
+        public void setWmsEntryUrl(String v) { this.wmsEntryUrl = v; }
         public String getFinanceEntryUrl() { return financeEntryUrl; }
         public void setFinanceEntryUrl(String v) { this.financeEntryUrl = v; }
     }
