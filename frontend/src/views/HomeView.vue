@@ -4,7 +4,7 @@ import { useRouter } from 'vue-router'
 import { fetchCards, fetchMe, fetchTodos, logout } from '../api/portal'
 import type { Me, SystemCard, SystemTodos } from '../api/portal'
 
-// 首页：用户信息 + 三大系统入口卡片（按角色显隐，BFF 过滤）+ 跨系统待办汇总 + 统一退出
+// 首页：用户信息 + 各系统入口卡片（按角色显隐，BFF 过滤）+ 跨系统待办汇总 + 统一退出
 const router = useRouter()
 const me = ref<Me | null>(null)
 const cards = ref<SystemCard[]>([])

@@ -15,7 +15,7 @@ export interface Me {
 }
 
 export interface SystemCard {
-  system: 'ordering' | 'erp' | 'finance'
+  system: 'ordering' | 'erp' | 'mes' | 'finance'
   displayName: string
   description: string
   entryUrl: string
@@ -82,21 +82,25 @@ export async function demoLogin(role: string): Promise<boolean> {
  * 仅供前端单测与无 BFF 时的降级展示参考；权威过滤在 BFF，前端隐藏不等于权限控制。
  */
 export const ROLE_VISIBLE_SYSTEMS: Record<string, string[]> = {
-  'group-admin': ['ordering', 'erp', 'finance'],
+  'group-admin': ['ordering', 'erp', 'mes', 'finance'],
   'hq-purchasing': ['ordering', 'erp'],
   'area-manager': ['ordering', 'erp'],
   'store-manager': ['ordering', 'finance'],
   'procurement-specialist': ['ordering', 'erp'],
   warehouse: ['erp'],
   logistics: ['erp'],
+  // 中央厨房生产岗只进 MES（与 BFF SystemCatalog 同口径）
+  'production-manager': ['mes'],
+  operator: ['mes'],
+  quality: ['mes'],
   'finance-accountant': ['finance'],
   'finance-reviewer': ['finance'],
   cashier: ['finance'],
-  'executive-readonly': ['ordering', 'erp', 'finance'],
+  'executive-readonly': ['ordering', 'erp', 'mes', 'finance'],
 }
 
 export function visibleSystemsForRoles(roles: string[]): string[] {
-  const order = ['ordering', 'erp', 'finance']
+  const order = ['ordering', 'erp', 'mes', 'finance']
   const set = new Set<string>()
   for (const role of roles) {
     for (const s of ROLE_VISIBLE_SYSTEMS[role] ?? []) set.add(s)

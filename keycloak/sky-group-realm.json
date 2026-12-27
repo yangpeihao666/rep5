@@ -49,6 +49,18 @@
         "description": "物流：ERP 配送/物流"
       },
       {
+        "name": "production-manager",
+        "description": "中央厨房生产经理：MES 工单排产与完工确认"
+      },
+      {
+        "name": "operator",
+        "description": "中央厨房操作工：MES 工序报工与领料耗用"
+      },
+      {
+        "name": "quality",
+        "description": "中央厨房质检：MES 质检判定与返工/报废处置"
+      },
+      {
         "name": "finance-accountant",
         "description": "财务会计：财务制单"
       },
@@ -62,7 +74,7 @@
       },
       {
         "name": "executive-readonly",
-        "description": "高管只读：三系统只读"
+        "description": "高管只读：各系统只读（含中央厨房 MES）"
       }
     ]
   },
@@ -170,6 +182,17 @@
           "consentRequired": false,
           "config": {
             "included.custom.audience": "erp",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        },
+        {
+          "name": "audience-mes",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "mes",
             "id.token.claim": "false",
             "access.token.claim": "true"
           }
@@ -372,6 +395,111 @@
             "claim.name": "warehouseCode",
             "jsonType.label": "String",
             "user.attribute": "warehouseCode"
+          }
+        }
+      ],
+      "defaultClientScopes": [
+        "openid",
+        "profile",
+        "email",
+        "roles"
+      ],
+      "optionalClientScopes": []
+    },
+    {
+      "clientId": "mes",
+      "name": "中央厨房 MES",
+      "enabled": true,
+      "publicClient": true,
+      "bearerOnly": false,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "frontchannelLogout": true,
+      "protocol": "openid-connect",
+      "redirectUris": [
+        "http://localhost:5176/",
+        "http://localhost:5176/*",
+        "http://localhost:8084/*",
+        "http://localhost/mes/*"
+      ],
+      "webOrigins": [
+        "http://localhost:5176",
+        "http://localhost"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:5176/##http://localhost:8084/##http://localhost/mes/",
+        "access.token.lifespan": "300",
+        "oauth2.device.authorization.grant.enabled": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "storeCode",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "userinfo.token.claim": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "storeCode",
+            "jsonType.label": "String",
+            "user.attribute": "storeCode"
+          }
+        },
+        {
+          "name": "regionCode",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "userinfo.token.claim": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "regionCode",
+            "jsonType.label": "String",
+            "user.attribute": "regionCode"
+          }
+        },
+        {
+          "name": "costCenter",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "userinfo.token.claim": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "costCenter",
+            "jsonType.label": "String",
+            "user.attribute": "costCenter"
+          }
+        },
+        {
+          "name": "warehouseCode",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "userinfo.token.claim": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "warehouseCode",
+            "jsonType.label": "String",
+            "user.attribute": "warehouseCode"
+          }
+        },
+        {
+          "name": "audience-mes",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "mes",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
           }
         }
       ],
@@ -672,6 +800,93 @@
         ],
         "costCenter": [
           "CC-LOG"
+        ]
+      }
+    },
+    {
+      "username": "production.manager",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "生产经理",
+      "lastName": "中央厨房",
+      "email": "production.manager@sky-group.example.com",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Demo@12345",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "production-manager"
+      ],
+      "attributes": {
+        "warehouseCode": [
+          "WH-CENTRAL"
+        ],
+        "regionCode": [
+          "EAST"
+        ],
+        "costCenter": [
+          "CC-MES"
+        ]
+      }
+    },
+    {
+      "username": "operator",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "操作工",
+      "lastName": "中央厨房",
+      "email": "operator@sky-group.example.com",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Demo@12345",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "operator"
+      ],
+      "attributes": {
+        "warehouseCode": [
+          "WH-CENTRAL"
+        ],
+        "regionCode": [
+          "EAST"
+        ],
+        "costCenter": [
+          "CC-MES"
+        ]
+      }
+    },
+    {
+      "username": "quality",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "质检员",
+      "lastName": "中央厨房",
+      "email": "quality@sky-group.example.com",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Demo@12345",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "quality"
+      ],
+      "attributes": {
+        "warehouseCode": [
+          "WH-CENTRAL"
+        ],
+        "regionCode": [
+          "EAST"
+        ],
+        "costCenter": [
+          "CC-MES"
         ]
       }
     },

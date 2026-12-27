@@ -21,7 +21,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 /**
- * 跨系统待办聚合：带用户 access token 并行调三系统待办 API。
+ * 跨系统待办聚合：带用户 access token 并行调各系统待办 API（含中央厨房 MES）。
  *
  * 约定（与三系统子任务对齐）：GET {base}/api/portal/todos
  *   Authorization: Bearer <access_token>
@@ -38,7 +38,7 @@ public class TodoAggregator {
 
     private final PortalProperties props;
     private final SystemCatalog catalog;
-    private final ExecutorService pool = Executors.newFixedThreadPool(3, r -> {
+    private final ExecutorService pool = Executors.newFixedThreadPool(4, r -> {
         Thread t = new Thread(r, "portal-todos");
         t.setDaemon(true);
         return t;

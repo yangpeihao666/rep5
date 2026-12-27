@@ -1,6 +1,7 @@
 # 餐饮集团统一门户 + 单点登录（sky-portal）
 
-第一档：**统一门户 + SSO**，不做微前端。订货（8080）/ ERP（8081）/ 财务（8082）保持独立部署，
+第一档：**统一门户 + SSO**，不做微前端。订货（8080）/ ERP（8081）/ 财务（8082）/
+中央厨房 MES（8084，前端 5176）保持独立部署，
 经 Keycloak 实现一次登录、单点通行、统一退出；门户（8083）做入口卡片与跨系统待办汇总。
 
 ## 选型
@@ -10,7 +11,7 @@
 | 身份中心 | Keycloak **26.0.7**（26.0 线稳定补丁，固定 tag）+ PostgreSQL 16 | 开源 OIDC 标准实现，realm 导入即用；固定小版本防自动升级 |
 | 门户 BFF | Spring Boot **2.7.3**（与三系统同代 2.7.x）+ **Java 17** | Java 17 与 ERP 一致；门户为新建无历史包袱，财务保持 Java 11 不受影响 |
 | 门户前端 | **Vue 3 + Vite + TypeScript** | 与订货系统同栈，零学习成本；页面轻量故不引 Element Plus |
-| 代理 | nginx 样例 `nginx/sky-group.conf` | 五路子路径统一入口 |
+| 代理 | nginx 样例 `nginx/sky-group.conf` | 六路子路径统一入口（含 /mes） |
 
 BFF 模式：浏览器只拿 HttpOnly 会话 Cookie，access/id token 只存服务端 Session，前端 JS 永不接触令牌。
 
@@ -19,8 +20,8 @@ BFF 模式：浏览器只拿 HttpOnly 会话 Cookie，access/id token 只存服�
 ```
                          ┌──────────── Keycloak 26.0.7 (:8180, /auth) ────────────┐
                          │  realm: sky-group                                        │
-                         │  clients: portal / ordering / erp / finance (public+PKCE，portal 带三系统 audience mapper)│
-                         │  roles: 11 个 realm roles，用户属性 storeCode 等          │
+                         │  clients: portal / ordering / erp / mes / finance (public+PKCE，portal 带各系统 audience mapper)│
+                         │  roles: 14 个 realm roles（含 MES 生产岗 3 个），用户属性 storeCode 等 │
                          └───────▲───────────────▲──────────────▲─────────────▲─────┘
                     OIDC 授权码+PKCE│               │              │             │
    浏览器 ──► 门户前端 (5175 dev / nginx /portal/)   │              │             │
@@ -30,9 +31,10 @@ BFF 模式：浏览器只拿 HttpOnly 会话 Cookie，access/id token 只存服�
         │         │  带 access token 并行调用待办 API                │             │
         │         ├── GET /api/portal/todos ──► 订货 (:8080) ───────┘             │
         │         ├── GET /api/portal/todos ──► ERP  (:8081) ────────────────────┘
+        │         ├── GET /api/portal/todos ──► MES  (:8084) ────────────────────┘
         │         └── GET /api/portal/todos ──► 财务 (:8082) ──(各自 OIDC 登录)──┘
-        └── 点击入口卡片 ──► 三系统（已有 SSO 会话则免密进入）
-   nginx（可选统一入口）：/portal→8083  /ordering→8080  /erp→8081  /finance→8082  /auth→8180
+        └── 点击入口卡片 ──► 各系统（已有 SSO 会话则免密进入）
+   nginx（可选统一入口）：/portal→8083  /ordering→8080  /erp→8081  /mes→8084  /finance→8082  /auth→8180
 ```
 
 ## 目录
@@ -41,7 +43,7 @@ BFF 模式：浏览器只拿 HttpOnly 会话 Cookie，access/id token 只存服�
 sky-portal/
 ├── keycloak/
 │   ├── docker-compose.yml      # Keycloak + PostgreSQL，首次启动导入 realm
-│   └── sky-group-realm.json    # realm: 4 clients / 11 roles / 11 演示用户
+│   └── sky-group-realm.json    # realm: 5 clients / 14 roles / 14 演示用户（含 MES）
 ├── backend/                    # 门户 BFF（Spring Boot 2.7.3, Java 17, :8083）
 │   └── src/main/java/com/sky/portal/
 │       ├── oidc/               # PKCE/state/nonce、登录回调、id_token 验签、统一退出
@@ -53,14 +55,14 @@ sky-portal/
 
 ## 启动顺序
 
-**Keycloak → 三系统 → 门户**（门户待办聚合依赖三系统，Keycloak 是全部登录的前提）。
+**Keycloak → 各系统 → 门户**（门户待办聚合依赖各系统，Keycloak 是全部登录的前提）。
 
 ```bash
 # 1) Keycloak（管理台 http://localhost:8180/auth/admin ，初始 admin / admin-dev-password，生产必改）
 cd keycloak && docker compose up -d
 #    首次启动自动导入 sky-group-realm.json；改 JSON 后需删卷重导或管理台手动导入
 
-# 2) 三系统（各自目录按其 README 启动，端口 8080/8081/8082，并开启其 OIDC 配置）
+# 2) 各系统（各自目录按其 README 启动，端口 8080/8081/8084(MES)/8082，并开启其 OIDC 配置）
 
 # 3) 门户 BFF
 cd ../backend && mvn spring-boot:run        # :8083，配置全环境变量，见 ../.env.example
@@ -77,43 +79,49 @@ cd ../frontend && npm install && npm run dev   # http://localhost:5175 ，/api �
 | | 本地直连 | nginx 代理 |
 |---|---|---|
 | 门户 | http://localhost:5175（前端）+ 8083（BFF） | https://<域名>/portal/ |
-| 订货 / ERP / 财务 | 前端 5173（/admin/ /user/ /rider/）+后端 8080 / 前端 5174+后端 8081 / 8082 | /ordering/ /erp/ /finance/ |
+| 订货 / ERP / MES / 财务 | 前端 5173（/admin/ /user/ /rider/）+后端 8080 / 前端 5174+后端 8081 / 前端 5176+后端 8084 / 8082 | /ordering/ /erp/ /mes/ /finance/ |
 | Keycloak | http://localhost:8180/auth | https://<域名>/auth |
 | BFF 环境变量 | `.env.example` 默认值 | 按 `.env.example` 注释改 issuer/redirect/入口/Cookie Secure |
 | 前端构建 | `npm run build` | `VITE_BASE=/portal/ npm run build`，产物由 nginx 静态托管或 BFF 同源托管 |
 | Keycloak redirect URI | realm 已预置 localhost 直连与 `http://localhost/<系统>/*` | 生产域名须在管理台追加 `https://<域名>/...`，勿通配任意域名 |
 
-注意：nginx 子路径下三系统须各自配置 context-path / 前端 base（`nginx/sky-group.conf` 头部注释写明配合项）。
+注意：nginx 子路径下各系统须各自配置 context-path / 前端 base（`nginx/sky-group.conf` 头部注释写明配合项）。
 
 ## 演示账号（生产必须删除或改密）
 
 统一占位密码 **`Demo@12345`**，每角色 1 个。属性与三系统种子对齐（整合收尾核对版）：
 演示门店 `SH001`/区域 `EAST`/成本中心 `CC-SH001`（订货 p14 种子 + 财务种子，
 ERP 种子门店编码已同步统一为 SH001），中央仓 `WH-CENTRAL`（ERP 种子）。
-`storeCode/regionCode/costCenter/warehouseCode` 四属性在 4 个 client 上均有
+`storeCode/regionCode/costCenter/warehouseCode` 四属性在 5 个 client 上均有
 protocol mapper 进 id/access token；portal client 另有 audience mapper
-（aud 含 ordering/erp/finance），门户 BFF 用 portal token 调三系统待办靠它放行
-（订货校验 aud 含 ordering 或 azp=ordering，财务 aud/azp 白名单，ERP 可选 aud）。
+（aud 含 ordering/erp/mes/finance），门户 BFF 用 portal token 调各系统待办靠它放行
+（订货校验 aud 含 ordering 或 azp=ordering，财务 aud/azp 白名单，ERP 可选 aud，
+MES 校验 aud 含 mes 或 azp=mes）。
 
 | 账号 | 角色 | storeCode | regionCode | warehouseCode | costCenter | 可见卡片（=实际准入） |
 |---|---|---|---|---|---|---|
-| admin | group-admin | — | HQ | — | CC-HQ | 订货+ERP+财务 |
+| admin | group-admin | — | HQ | — | CC-HQ | 订货+ERP+MES+财务 |
 | hq.purchasing | hq-purchasing | — | HQ | — | CC-PUR | 订货+ERP |
 | area.manager | area-manager | SH001 | EAST | — | CC-SH001 | 订货+ERP |
 | store.manager | store-manager | SH001 | EAST | — | CC-SH001 | 订货+ERP+财务 |
 | procurement | procurement-specialist | SH001 | EAST | — | CC-SH001 | 订货+ERP |
 | warehouse | warehouse | — | EAST | WH-CENTRAL | CC-WH01 | ERP |
 | logistics | logistics | — | EAST | WH-CENTRAL | CC-LOG | 订货+ERP |
+| production.manager | production-manager | — | EAST | WH-CENTRAL | CC-MES | MES |
+| operator | operator | — | EAST | WH-CENTRAL | CC-MES | MES |
+| quality | quality | — | EAST | WH-CENTRAL | CC-MES | MES |
 | accountant | finance-accountant | — | HQ | — | CC-FIN | 订货（只读）+ERP（只读）+财务 |
 | reviewer | finance-reviewer | — | HQ | — | CC-FIN | 订货（只读）+ERP（只读）+财务 |
 | cashier | cashier | SH001 | EAST | — | CC-SH001 | 订货（只读）+财务 |
-| executive | executive-readonly | — | HQ | — | CC-EXEC | 订货+ERP+财务（只读） |
+| executive | executive-readonly | — | HQ | — | CC-EXEC | 订货+ERP+MES+财务（只读） |
 
 卡片可见性规则（BFF `SystemCatalog` 为权威，前端只渲染；与三系统实际准入对齐，
 可见即可入、不可见即被该系统明确拒绝）：
 订货=除 warehouse 外全部（logistics=物流配送，finance-*/cashier/executive 落财务只读）；
 ERP=除 cashier 外全部（store-manager/procurement/area-manager 为本店只读 MERCHANT，
 须 storeCode；finance-*/executive 为财务只读）；
+MES=production-manager/operator/quality/group-admin/executive-readonly
+（生产现场系统，其余角色无卡片）；
 财务=group-admin/finance-accountant/finance-reviewer/cashier/executive-readonly/store-manager。
 无匹配角色无卡片，不默认放行。
 前提：订货要求同名本地员工档案 + 集团角色交集（不自动建档），ERP 允许虚拟用户
@@ -150,7 +158,8 @@ ERP 门店类靠 storeCode 查门店映射、仓库类靠本地绑定/warehouseC
 （返回 `{logoutUrl}` 前端跳转完成单点登出）、`GET /api/me`、`GET /api/portal/cards`、
 `GET /api/portal/todos`（恒 200，已登录时）。
 
-待办聚合：BFF 带 `Authorization: Bearer <access_token>` 并行调三系统
+待办聚合：BFF 带 `Authorization: Bearer <access_token>` 并行调各可见系统
+（含 MES，`MES_BASE_URL` 默认 http://localhost:8084）
 `GET /api/portal/todos`，下游约定响应：
 
 ```json
@@ -158,14 +167,49 @@ ERP 门店类靠 storeCode 查门店映射、仓库类靠本地绑定/warehouseC
  "items": [{"title": "待审批订货单", "count": 3, "link": "/orders?status=pending"}]}
 ```
 
-三系统均顶层返回该形状、不套 Result 信封（整合收尾已统一；BFF 另兼容旧 Result
+各系统均顶层返回该形状、不套 Result 信封（MES 待办 `system` 固定为 `mes`；
+整合收尾已统一；BFF 另兼容旧 Result
 包装 `{code,msg,data:{...}}` 兜底解析）。BFF 聚合响应每系统一项 `{system, displayName, status: ok|unavailable, total, items}`；
 单系统超时（连接 1s / 读取 2s，环境变量可调）或不可达只降级该项为 `unavailable`，不整页报错；
 只聚合当前用户可见系统。
 
+## MES 接入增量（中央厨房，存量最小扩展）
+
+- **入口与待办**：`SystemCatalog` 新增 `mes`（中央厨房 MES，后端 base
+  `MES_BASE_URL` 默认 http://localhost:8084、入口 `MES_ENTRY_URL` 默认
+  http://localhost:5176/，经 nginx 改 `/mes/`）；可见角色
+  production-manager/operator/quality/group-admin/executive-readonly。
+  待办聚合自动含 mes：BFF 并行调 `GET {MES_BASE_URL}/api/portal/todos`
+  （顶层 `{system:"mes",total,items:[{title,count,link}]}` 契约同其它系统），
+  MES 未起/超时只降级该卡为 unavailable。
+- **Keycloak realm 增量**（`keycloak/sky-group-realm.json`）：新增 realm roles
+  `production-manager`（生产经理）/`operator`（操作工）/`quality`（质检）；
+  新增 client `mes`（public + PKCE S256，redirect 预置
+  `http://localhost:5176/`、`http://localhost:5176/*`、
+  `http://localhost:8084/*`、`http://localhost/mes/*`，web origins
+  5176 与 localhost，post-logout 同口径，属性 mapper 四件套 +
+  audience mapper `aud=mes`）；portal client 另加 audience-mes mapper
+  （BFF 用 portal token 调 MES 待办）；演示用户 production.manager /
+  operator / quality 各一（占位密码 Demo@12345，warehouseCode=WH-CENTRAL、
+  costCenter=CC-MES）。nginx 样例加 `/mes/` → 8084 代理。
+- **存量 realm 必须删卷重导（重要）**：Keycloak `--import-realm` 只在 realm
+  不存在时导入，改 JSON 后重启不会自动生效。存量环境二选一：
+  1) 删卷重导（本地演示推荐，会清 Keycloak 全部数据、演示账号重置）：
+     `cd keycloak && docker compose down -v && docker compose up -d`，
+     待健康后核对 5 clients / 14 roles / 14 演示用户；
+  2) 不删卷手动补（保留现有账号/密码时）：在管理台按上条逐项新建 3 个
+     realm role、client mes（public+PKCE、redirect/origins/post-logout、
+     属性与 audience mapper）、给 portal client 加 audience-mes mapper、
+     建 3 个演示用户并赋角色与属性。生产环境走手动补并改演示密码/删演示用户。
+- **财务损耗契约声明**：MES `QUALITY_FAILED` 报废（disposition=SCRAP）
+  由 ERP 生成报损单并发 `INVENTORY_DAMAGED`（inventory-events，另加
+  sourceSystem=MES/workOrderNo/batchNo/disposition 字段），财务按既有
+  损耗凭证口径消费、不改财务代码；返工（REWORK）只冻结 ERP 库存、
+  不发财务事件。详见 ERP README/设计说明第 16 节。
+
 ## 安全口径
 
-- **PKCE S256**：4 个 client 均为 public client + 强制 PKCE，关闭 implicit / direct access grants；
+- **PKCE S256**：5 个 client 均为 public client + 强制 PKCE，关闭 implicit / direct access grants；
   code_verifier 只存服务端 Session。
 - **state / nonce**：登录时随机生成存 Session，回调常量时间比较校验，一次性用后即清，fail-closed。
 - **id_token 验签**：JWKS RS256 + iss/aud/exp 精确匹配 + nonce；access token 由三系统各自验签。
@@ -197,21 +241,24 @@ ERP 门店类靠 storeCode 查门店映射、仓库类靠本地绑定/warehouseC
 # 1) Keycloak（首次启动导入 realm；改过 realm JSON 的存量环境须删卷重导或管理台导入）
 cd keycloak && docker compose up -d
 #    管理台 http://localhost:8180/auth/admin（admin / admin-dev-password）
-#    核对：realm sky-group、4 clients 的 redirect/origins 含本地前端
-#    （订货 5173 三端、ERP 5174、门户 5175、财务 8082）、演示用户属性齐全
+#    核对：realm sky-group、5 clients 的 redirect/origins 含本地前端
+#    （订货 5173 三端、ERP 5174、门户 5175、MES 5176、财务 8082）、演示用户属性齐全
 
 # 2) 三系统开 OIDC 开关（issuer 统一 http://localhost:8180/auth/realms/sky-group，含 /auth）
 #    订货后端 :8080：OIDC_ENABLED=true OIDC_ISSUER_URI=http://localhost:8180/auth/realms/sky-group
 #    订货前端 :5173：VITE_OIDC_ISSUER=http://localhost:8180/auth/realms/sky-group npm run dev
 #    ERP 后端 :8081：ERP_OIDC_ENABLED=true ERP_OIDC_ISSUER_URI=http://localhost:8180/auth/realms/sky-group
 #    ERP 前端 :5174：VITE_OIDC_ISSUER=http://localhost:8180/auth/realms/sky-group npm run dev
+#    MES 后端 :8084 / 前端 :5176：OIDC issuer 同上，client_id=mes（public+PKCE，
+#                回调 http://localhost:5176/ 已在 realm 预置）
 #    财务 :8082：OIDC_ENABLED=true OIDC_ISSUER=http://localhost:8180/auth/realms/sky-group
 #                （OIDC_CLIENT_SECRET 本地留空：finance 为 public client+PKCE）
 
 # 3) 门户 BFF :8083 + 前端 :5175（见上「启动顺序」），浏览器打开 http://localhost:5175
 # 4) 门户登录：点统一登录 → Keycloak 登录页用演示账号（如 store.manager / Demo@12345）
 #    → 回跳门户首页，核对 /api/me 角色与属性、卡片与上表「可见卡片」一致、
-#      待办三系统均为 ok（顶层格式聚合；单系统未起时该卡 unavailable、其余正常）
+#      待办各系统均为 ok（顶层格式聚合；单系统未起时该卡 unavailable、其余正常；
+#      production.manager/operator/quality 登录只见 MES 卡、待办只调 8084）
 # 5) 点入各系统：订货卡→5173/admin/ 应免密进入（SSO 会话）；ERP 卡→5174 免密；
 #    财务卡→8082 免密（首次 JIT 建号）。逐角色抽查拒绝口径：warehouse 无订货/财务卡、
 #    cashier 无 ERP 卡、hq.purchasing 无财务卡（直访对应系统统一登录应被明确拒绝）
@@ -229,9 +276,12 @@ cd frontend && npm run typecheck && npm test && npm run build
 
 ## 遗留 / 边界
 
-- 三系统 OIDC 接入与各自 `/api/portal/todos` 已整合对齐（待办顶层格式、realm
+- 各系统 OIDC 接入与各自 `/api/portal/todos` 已整合对齐（待办顶层格式、realm
   redirect/origins/属性/mapper、卡片与准入、演示编码 SH001/WH-CENTRAL）；
-  本机无 Docker，未与真实 Keycloak+三系统联调，按上文步骤首次验证。
+  本机无 Docker，未与真实 Keycloak+各系统联调，按上文步骤首次验证。
+- MES 为存量最小扩展：门户/ERP 侧已接入口/待办/角色与 production-events
+  消费，MES 本体（8084/5176）由其自身实现 `/api/portal/todos` 顶层契约后
+  待办卡片自动变 ok，未起时只降级该卡。
 - access token 5 分钟过期后门户待办会降级（未做 refresh token 续期）；长会话场景后续加 refresh 轮换。
 - 前端生产托管方式（nginx 静态 vs BFF 同源）二选一待部署时定，样例已注明两种。
 - Keycloak 生产模式（`start` + 证书 + KC_HOSTNAME）未在本地验证，仅样例注释。

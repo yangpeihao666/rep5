@@ -11,13 +11,15 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 三大系统入口目录与角色可见性规则（门户侧权威规则，前端只渲染 BFF 返回的卡片）。
+ * 各系统入口目录与角色可见性规则（门户侧权威规则，前端只渲染 BFF 返回的卡片）。
  *
  * 可见性口径（与三系统实际准入对齐，整合收尾核对版；executive-readonly 只读看全部）：
  * - 订货 ordering：除 warehouse 外全部角色（logistics=物流配送；finance-accountant/
  *   finance-reviewer/cashier/executive-readonly 落 FINANCE_READONLY 只读；warehouse 明确拒绝）
  * - ERP erp      ：除 cashier 外全部角色（store-manager/procurement-specialist/area-manager
  *   为 MERCHANT 本店只读，须 storeCode；finance 系列/executive 为 FINANCE 只读；cashier 拒绝）
+ * - MES mes      ：中央厨房生产岗 production-manager/operator/quality +
+ *   集团管理员 + 高管只读；其余角色无卡片（生产现场系统，不对门店/财务岗开放）
  * - 财务 finance ：集团管理员、财务会计、财务复核、收银、高管只读、店长（本店损益只读）；
  *   hq-purchasing/area-manager/procurement-specialist/warehouse/logistics 明确拒绝
  * 前提：订货须有同名本地员工档案且集团角色交集非空（见门户 README 启动验证步骤），
@@ -28,7 +30,7 @@ import java.util.Set;
 public class SystemCatalog {
 
     public static class SystemDef {
-        public final String system;       // ordering / erp / finance
+        public final String system;       // ordering / erp / mes / finance
         public final String displayName;  // 中文名
         public final String description;
         public final String baseUrl;      // BFF 服务端调待办 API 用
@@ -80,6 +82,11 @@ public class SystemCatalog {
                 Set.of("group-admin", "hq-purchasing", "area-manager", "store-manager",
                         "procurement-specialist", "warehouse", "logistics",
                         "finance-accountant", "finance-reviewer", "executive-readonly")));
+        all.add(new SystemDef("mes", "中央厨房 MES",
+                "生产工单、工序报工、质检与半成品批次",
+                s.getMesBaseUrl(), s.getMesEntryUrl(),
+                Set.of("production-manager", "operator", "quality",
+                        "group-admin", "executive-readonly")));
         all.add(new SystemDef("finance", "财务系统",
                 "总账凭证、应付三单匹配、门店损益与预算",
                 s.getFinanceBaseUrl(), s.getFinanceEntryUrl(),
@@ -87,7 +94,7 @@ public class SystemCatalog {
                         "cashier", "executive-readonly", "store-manager")));
     }
 
-    /** 当前用户可见的系统（保持订货→ERP→财务顺序）。 */
+    /** 当前用户可见的系统（保持订货→ERP→MES→财务顺序）。 */
     public List<SystemDef> visibleSystems(List<String> roles) {
         List<SystemDef> out = new ArrayList<>();
         for (SystemDef d : all) {
@@ -104,5 +111,6 @@ public class SystemCatalog {
     public static final List<String> ALL_ROLES = Arrays.asList(
             "group-admin", "hq-purchasing", "area-manager", "store-manager",
             "procurement-specialist", "warehouse", "logistics",
+            "production-manager", "operator", "quality",
             "finance-accountant", "finance-reviewer", "cashier", "executive-readonly");
 }

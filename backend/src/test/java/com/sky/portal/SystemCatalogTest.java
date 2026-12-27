@@ -17,9 +17,11 @@ class SystemCatalogTest {
         PortalProperties props = new PortalProperties();
         props.getSystems().setOrderingBaseUrl("http://localhost:8080");
         props.getSystems().setErpBaseUrl("http://localhost:8081");
+        props.getSystems().setMesBaseUrl("http://localhost:8084");
         props.getSystems().setFinanceBaseUrl("http://localhost:8082");
         props.getSystems().setOrderingEntryUrl("http://localhost:8080/");
         props.getSystems().setErpEntryUrl("http://localhost:8081/");
+        props.getSystems().setMesEntryUrl("http://localhost:5176/");
         props.getSystems().setFinanceEntryUrl("http://localhost:8082/");
         return new SystemCatalog(props);
     }
@@ -31,8 +33,22 @@ class SystemCatalogTest {
 
     @Test
     void groupAdminAndExecutiveSeeAll() {
-        assertEquals(List.of("ordering", "erp", "finance"), visible("group-admin"));
-        assertEquals(List.of("ordering", "erp", "finance"), visible("executive-readonly"));
+        assertEquals(List.of("ordering", "erp", "mes", "finance"), visible("group-admin"));
+        assertEquals(List.of("ordering", "erp", "mes", "finance"), visible("executive-readonly"));
+    }
+
+    @Test
+    void productionRolesSeeMesOnly() {
+        // 中央厨房生产岗只进 MES，不给订货/ERP/财务卡片
+        assertEquals(List.of("mes"), visible("production-manager"));
+        assertEquals(List.of("mes"), visible("operator"));
+        assertEquals(List.of("mes"), visible("quality"));
+        // MES 卡片地址：后端 8084 待办、前端入口 5176
+        SystemCatalog.SystemDef mes = catalog().all().stream()
+                .filter(d -> "mes".equals(d.system)).findFirst().orElseThrow();
+        assertEquals("中央厨房 MES", mes.displayName);
+        assertEquals("http://localhost:8084", mes.baseUrl);
+        assertEquals("http://localhost:5176/", mes.entryUrl);
     }
 
     @Test
@@ -74,5 +90,6 @@ class SystemCatalogTest {
     void multipleRolesUnion() {
         assertEquals(List.of("ordering", "erp", "finance"),
                 visible("warehouse", "cashier", "store-manager"));
+        assertEquals(List.of("erp", "mes"), visible("warehouse", "operator"));
     }
 }

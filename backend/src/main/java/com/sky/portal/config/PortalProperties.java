@@ -51,20 +51,27 @@ public class PortalProperties {
     public static class Systems {
         private String orderingBaseUrl;
         private String erpBaseUrl;
+        // 中央厨房 MES：后端 8084（待办 API），前端入口 5176
+        private String mesBaseUrl;
         private String financeBaseUrl;
         private String orderingEntryUrl;
         private String erpEntryUrl;
+        private String mesEntryUrl;
         private String financeEntryUrl;
         public String getOrderingBaseUrl() { return orderingBaseUrl; }
         public void setOrderingBaseUrl(String v) { this.orderingBaseUrl = v; }
         public String getErpBaseUrl() { return erpBaseUrl; }
         public void setErpBaseUrl(String v) { this.erpBaseUrl = v; }
+        public String getMesBaseUrl() { return mesBaseUrl; }
+        public void setMesBaseUrl(String v) { this.mesBaseUrl = v; }
         public String getFinanceBaseUrl() { return financeBaseUrl; }
         public void setFinanceBaseUrl(String v) { this.financeBaseUrl = v; }
         public String getOrderingEntryUrl() { return orderingEntryUrl; }
         public void setOrderingEntryUrl(String v) { this.orderingEntryUrl = v; }
         public String getErpEntryUrl() { return erpEntryUrl; }
         public void setErpEntryUrl(String v) { this.erpEntryUrl = v; }
+        public String getMesEntryUrl() { return mesEntryUrl; }
+        public void setMesEntryUrl(String v) { this.mesEntryUrl = v; }
         public String getFinanceEntryUrl() { return financeEntryUrl; }
         public void setFinanceEntryUrl(String v) { this.financeEntryUrl = v; }
     }

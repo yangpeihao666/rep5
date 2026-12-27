@@ -4,8 +4,8 @@ import { visibleSystemsForRoles } from '../api/portal'
 // 前端角色显隐镜像与 BFF SystemCatalog 同口径（权威在 BFF，此处防口径漂移）
 describe('visibleSystemsForRoles', () => {
   it('集团管理员与高管只读看全部', () => {
-    expect(visibleSystemsForRoles(['group-admin'])).toEqual(['ordering', 'erp', 'finance'])
-    expect(visibleSystemsForRoles(['executive-readonly'])).toEqual(['ordering', 'erp', 'finance'])
+    expect(visibleSystemsForRoles(['group-admin'])).toEqual(['ordering', 'erp', 'mes', 'finance'])
+    expect(visibleSystemsForRoles(['executive-readonly'])).toEqual(['ordering', 'erp', 'mes', 'finance'])
   })
 
   it('店长看订货+财务，仓库/物流只看 ERP，财务岗只看财务', () => {
@@ -14,6 +14,12 @@ describe('visibleSystemsForRoles', () => {
     expect(visibleSystemsForRoles(['logistics'])).toEqual(['erp'])
     expect(visibleSystemsForRoles(['finance-accountant'])).toEqual(['finance'])
     expect(visibleSystemsForRoles(['cashier'])).toEqual(['finance'])
+  })
+
+  it('中央厨房生产岗只看 MES', () => {
+    expect(visibleSystemsForRoles(['production-manager'])).toEqual(['mes'])
+    expect(visibleSystemsForRoles(['operator'])).toEqual(['mes'])
+    expect(visibleSystemsForRoles(['quality'])).toEqual(['mes'])
   })
 
   it('采购类看订货+ERP', () => {
