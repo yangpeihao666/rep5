@@ -2,6 +2,11 @@
 
 export interface Me {
   authenticated: boolean
+  // 登录态：unauthenticated 未登录 / token_expired 令牌过期须重登 / ok / demo / refresh_unavailable
+  authState?: 'unauthenticated' | 'token_expired' | 'ok' | 'demo' | 'refresh_unavailable'
+  reLoginRequired?: boolean
+  loginUrl?: string
+  error?: string
   username?: string
   displayName?: string
   email?: string
@@ -30,9 +35,47 @@ export interface TodoItem {
 export interface SystemTodos {
   system: string
   displayName: string
-  status: 'ok' | 'unavailable'
+  // ok 正常 / unauthorized 令牌或权限问题 / unavailable 系统不可用（三态可辨）
+  status: 'ok' | 'unauthorized' | 'unavailable'
+  reason?: 'token_expired' | 'forbidden' | 'timeout' | 'unavailable' | string
   total: number
   items: TodoItem[]
+}
+
+export interface TodosResult {
+  total: number
+  systems: SystemTodos[]
+  authState?: Me['authState']
+  // 明确 re-login 信号：true 时前端提示重新登录，不静默失效
+  reLoginRequired: boolean
+  loginUrl?: string
+}
+
+/** 跨系统事件核对报表行（口径见 docs/事件契约总表.md，数据源接入前 rows 为空） */
+export interface EventHealthRow {
+  topic: string
+  eventType: string
+  producer: string
+  produced: number
+  consumers: { system: string; consumed: number; skipped: number; failed: number; deadLetter: number }[]
+  diff: number
+}
+
+export interface EventHealth {
+  status: 'not_connected' | 'ok' | 'diff_alert'
+  date: string
+  rows: EventHealthRow[]
+  message?: string
+}
+
+/** 待办状态文案：区分令牌过期 / 无权限 / 系统不可用，供卡片与汇总共用（纯函数可单测） */
+export function todoStatusLabel(sys: SystemTodos | undefined): string {
+  if (!sys) return '待办加载中…'
+  if (sys.status === 'ok') return `待办 ${sys.total} 项`
+  if (sys.status === 'unauthorized' && sys.reason === 'forbidden') return '无该系统访问权限'
+  if (sys.status === 'unauthorized') return '登录已过期，请重新登录'
+  if (sys.reason === 'timeout') return '待办暂不可达（响应超时）'
+  return '待办暂不可达（系统维护或未启动）'
 }
 
 // 子路径部署（nginx /portal/）时 BASE_URL=/portal/，接口路径随之带前缀
@@ -56,10 +99,27 @@ export async function fetchCards(): Promise<SystemCard[]> {
   return body.cards ?? []
 }
 
-/** 跨系统待办汇总（单系统不可达时该项 status=unavailable） */
-export async function fetchTodos(): Promise<{ total: number; systems: SystemTodos[] }> {
-  const { body } = await getJson<{ total: number; systems: SystemTodos[] }>(`${API_BASE}/api/portal/todos`)
-  return { total: body.total ?? 0, systems: body.systems ?? [] }
+/** 跨系统待办汇总：单系统降级保留其余；令牌过期时带 reLoginRequired 明确信号（含 401 响应） */
+export async function fetchTodos(): Promise<TodosResult> {
+  const { body } = await getJson<TodosResult>(`${API_BASE}/api/portal/todos`)
+  return {
+    total: body.total ?? 0,
+    systems: body.systems ?? [],
+    authState: body.authState,
+    reLoginRequired: !!body.reLoginRequired,
+    loginUrl: body.loginUrl,
+  }
+}
+
+/** 跨系统事件核对报表（预留展示位：数据源未接入时 status=not_connected、rows 为空） */
+export async function fetchEventHealth(): Promise<EventHealth> {
+  const { body } = await getJson<EventHealth>(`${API_BASE}/api/portal/event-health`)
+  return { status: body.status ?? 'not_connected', date: body.date ?? '', rows: body.rows ?? [], message: body.message }
+}
+
+/** 重新登录跳转地址（BFF 登录入口，带子路径前缀） */
+export function loginEntryUrl(loginUrl?: string): string {
+  return loginUrl ? `${API_BASE}${loginUrl}` : `${API_BASE}/api/auth/login`
 }
 
 /** 统一退出：BFF 清本地会话并返回 Keycloak end-session 地址，前端跳转完成单点登出 */

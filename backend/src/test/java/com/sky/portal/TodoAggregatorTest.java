@@ -4,6 +4,12 @@ import com.sky.portal.config.PortalProperties;
 import com.sky.portal.portal.SystemCatalog;
 import com.sky.portal.portal.TodoAggregator;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.HttpServerErrorException;
+
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import java.lang.reflect.Method;
 import java.util.List;
@@ -201,5 +207,90 @@ class TodoAggregatorTest {
         assertEquals(2, result.size(), "cashier 可见订货（只读）+财务，不可见 ERP");
         assertEquals("ok", result.get(0).get("status"));
         assertEquals(0, result.get(0).get("total"), "缺 total 按 0 处理，不抛错");
+    }
+
+    @Test
+    void downstream401IsUnauthorizedNotUnavailableAndOthersStayOk() throws Exception {
+        // 单系统 401 = 令牌过期（unauthorized/token_expired），与系统不可用区分，其余系统保留
+        TodoAggregator agg = aggregator();
+        inject(agg, (url, token) -> {
+            if (url.contains("8081")) {
+                throw new HttpClientErrorException(HttpStatus.UNAUTHORIZED, "expired",
+                        new byte[0], StandardCharsets.UTF_8);
+            }
+            return Map.of("system", "x", "total", 1, "items", List.of());
+        });
+        List<Map<String, Object>> result = agg.aggregate(List.of("group-admin"), "token-old");
+        assertEquals(7, result.size());
+        assertEquals("unauthorized", result.get(1).get("status"));
+        assertEquals("token_expired", result.get(1).get("reason"));
+        assertEquals("ok", result.get(0).get("status"), "其余系统不受单系统 401 影响");
+        assertEquals("ok", result.get(6).get("status"));
+    }
+
+    @Test
+    void unauthorizedRetryAfterRefreshSucceedsOnce() throws Exception {
+        // 401 后静默刷新一次、只重试被拒系统；新令牌下恢复 ok
+        TodoAggregator agg = aggregator();
+        AtomicInteger erpCalls = new AtomicInteger();
+        inject(agg, (url, token) -> {
+            if (url.contains("8081")) {
+                erpCalls.incrementAndGet();
+                if (!"token-new".equals(token)) {
+                    throw new HttpClientErrorException(HttpStatus.UNAUTHORIZED, "expired",
+                            new byte[0], StandardCharsets.UTF_8);
+                }
+                return Map.of("system", "erp", "total", 2, "items", List.of());
+            }
+            return Map.of("system", "x", "total", 1, "items", List.of());
+        });
+        AtomicInteger refreshCalls = new AtomicInteger();
+        List<Map<String, Object>> result = agg.aggregate(List.of("group-admin"), "token-old",
+                used -> {
+                    refreshCalls.incrementAndGet();
+                    assertEquals("token-old", used);
+                    return "token-new";
+                });
+        assertEquals(1, refreshCalls.get(), "只刷新一次");
+        assertEquals(2, erpCalls.get(), "被拒系统重试一次");
+        assertEquals("ok", result.get(1).get("status"));
+        assertEquals(2, result.get(1).get("total"));
+    }
+
+    @Test
+    void refreshFailureKeepsUnauthorizedDegradation() throws Exception {
+        // 刷新失败（回调返回 null）：不重试，该项保持 unauthorized/token_expired 供前端提示重登
+        TodoAggregator agg = aggregator();
+        inject(agg, (url, token) -> {
+            throw new HttpClientErrorException(HttpStatus.UNAUTHORIZED, "expired",
+                    new byte[0], StandardCharsets.UTF_8);
+        });
+        List<Map<String, Object>> result = agg.aggregate(List.of("warehouse"), "token-old",
+                used -> null);
+        assertEquals(1, result.size());
+        assertEquals("unauthorized", result.get(0).get("status"));
+        assertEquals("token_expired", result.get(0).get("reason"));
+    }
+
+    @Test
+    void forbiddenAndServerErrorAreDistinguished() throws Exception {
+        // 403 = 无权限（unauthorized/forbidden，不触发刷新重试）；5xx = 系统不可用
+        TodoAggregator agg = aggregator();
+        inject(agg, (url, token) -> {
+            if (url.contains("8080")) {
+                throw new HttpClientErrorException(HttpStatus.FORBIDDEN, "forbidden",
+                        new byte[0], StandardCharsets.UTF_8);
+            }
+            throw new HttpServerErrorException(HttpStatus.INTERNAL_SERVER_ERROR, "boom",
+                    new byte[0], StandardCharsets.UTF_8);
+        });
+        AtomicInteger refreshCalls = new AtomicInteger();
+        List<Map<String, Object>> result = agg.aggregate(List.of("hq-purchasing"), "t",
+                used -> { refreshCalls.incrementAndGet(); return "t2"; });
+        assertEquals(0, refreshCalls.get(), "403 不应触发令牌刷新");
+        assertEquals("unauthorized", result.get(0).get("status"));
+        assertEquals("forbidden", result.get(0).get("reason"));
+        assertEquals("unavailable", result.get(1).get("status"));
+        assertEquals("http_500", result.get(1).get("reason"));
     }
 }

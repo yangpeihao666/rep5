@@ -36,6 +36,10 @@ portal:
     redirect-uri: ${PORTAL_OIDC_REDIRECT_URI:http://localhost:8083/api/auth/callback}
     post-logout-redirect-uri: ${PORTAL_POST_LOGOUT_REDIRECT_URI:http://localhost:5175/login}
     scope: ${PORTAL_OIDC_SCOPE:openid profile email}
+    # 静默刷新：access token（5 分钟）到期前提前刷新，refresh_token 只存服务端 Session；
+    # 标准 refresh 绑定 SSO 会话（空闲 30 分钟/最长 10 小时），不申请 offline_access
+    refresh-skew-seconds: ${PORTAL_OIDC_REFRESH_SKEW_SECONDS:30}
+    refresh-timeout-ms: ${PORTAL_OIDC_REFRESH_TIMEOUT_MS:3000}
   demo:
     # 本地演示模式开关：仅当 OIDC 关闭时生效，生产必须为 false
     enabled: ${PORTAL_DEMO_ENABLED:false}

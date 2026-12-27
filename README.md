@@ -178,7 +178,16 @@ hr-admin 全集团、store-manager 按 storeCode 限本店、employee 只看本�
 
 门户 BFF：`GET /api/auth/login`（302 Keycloak）、`GET /api/auth/callback`、`POST /api/auth/logout`
 （返回 `{logoutUrl}` 前端跳转完成单点登出）、`GET /api/me`、`GET /api/portal/cards`、
-`GET /api/portal/todos`（恒 200，已登录时）。
+`GET /api/portal/todos`、`GET /api/portal/event-health`（事件核对预留位，见下）。
+
+SSO 静默刷新：登录回调把 access/refresh token 与到期时刻存服务端 Session；
+`/api/me`、`/api/portal/todos` 在 access token 到期前 30 秒（`PORTAL_OIDC_REFRESH_SKEW_SECONDS`）
+先用标准 refresh_token grant 静默刷新，待办聚合中单系统返回 401 时强制刷新一次并只重试
+被拒系统。刷新被明确拒绝（invalid_grant 等）→ 接口返回明确 re-login 信号
+（401 + `authState=token_expired`，或聚合中途 200 顶层 `reLoginRequired=true`），
+前端横幅提示重新登录、不静默失效；Keycloak 暂时不可达则保留旧令牌降级
+（`authState=refresh_unavailable`），不误报过期。未登录为 401 + `authState=unauthenticated`，
+与令牌过期、系统不可用三者前端可辨。
 
 待办聚合：BFF 带 `Authorization: Bearer <access_token>` 并行调各可见系统
 （含 MES `MES_BASE_URL` 默认 http://localhost:8084、HR `HR_BASE_URL`
@@ -193,9 +202,17 @@ hr-admin 全集团、store-manager 按 storeCode 限本店、employee 只看本�
 各系统均顶层返回该形状、不套 Result 信封（MES 待办 `system` 固定为 `mes`、
 HR 待办 `system` 固定为 `hr`、TMS 待办 `system` 固定为 `tms`；
 整合收尾已统一；BFF 另兼容旧 Result
-包装 `{code,msg,data:{...}}` 兜底解析）。BFF 聚合响应每系统一项 `{system, displayName, status: ok|unavailable, total, items}`；
-单系统超时（连接 1s / 读取 2s，环境变量可调）或不可达只降级该项为 `unavailable`，不整页报错；
-只聚合当前用户可见系统。
+包装 `{code,msg,data:{...}}` 兜底解析）。BFF 聚合响应每系统一项 `{system, displayName, status, reason?, total, items}`，三态可辨：
+`ok` 正常；`unauthorized` + `reason=token_expired`（下游 401，刷新重试后仍拒）/
+`forbidden`（下游 403 无权限）；`unavailable` + `reason=timeout|unavailable|http_<码>`
+（系统不可用）。单系统超时（连接 1s / 读取 2s，环境变量可调）或不可达只降级该项，
+其余系统保留，不整页报错；只聚合当前用户可见系统。顶层另带
+`authState` / `reLoginRequired`（见上 SSO 静默刷新）。
+
+跨系统事件契约与核对报表口径见 [docs/事件契约总表.md](docs/事件契约总表.md)
+（八系统事件矩阵、统一信封、幂等/重试/死信/对账/告警、按日生产/消费计数对比的
+event-stats 接口口径）；门户首页已预留「跨系统事件核对」展示位，
+`GET /api/portal/event-health` 未接入数据源前返回 `status=not_connected` 空 rows。
 
 ## MES 接入增量（中央厨房，存量最小扩展）
 
@@ -347,7 +364,14 @@ HR 待办 `system` 固定为 `hr`、TMS 待办 `system` 固定为 `tms`；
   code_verifier 只存服务端 Session。
 - **state / nonce**：登录时随机生成存 Session，回调常量时间比较校验，一次性用后即清，fail-closed。
 - **id_token 验签**：JWKS RS256 + iss/aud/exp 精确匹配 + nonce；access token 由三系统各自验签。
-- **令牌时效**：access token 5 分钟短时效；SSO 会话空闲 30 分钟、最长 10 小时；授权码 60 秒。
+- **令牌时效**：access token 5 分钟短时效，门户 BFF 以服务端 refresh token 静默续期
+  （见接口约定）；SSO 会话空闲 30 分钟、最长 10 小时；授权码 60 秒。
+  realm 已显式开启 `revokeRefreshToken=true` + `refreshTokenMaxReuse=0`（刷新即轮换、
+  旧 refresh 立即作废，BFF 在 Session 锁内串行刷新防并行误伤）；
+  **不需要 offline_access**：scope 保持 `openid profile email`，标准 refresh 绑定
+  SSO 会话、受空闲/最长时限约束，会话结束刷新必然被拒并要求重新登录，
+  不发离线长效令牌。存量 realm 须删卷重导或在管理台 Realm settings → Tokens
+  手动开启 Revoke Refresh Token 并设 Max Reuse=0 后才生效（口径同各接入增量）。
 - **令牌不进 URL/日志**：令牌只走 Authorization 头与服务端 Session；登出刻意不带 id_token_hint
   （用 client_id + post_logout_redirect_uri）；nginx 样例日志格式不记录 query string（回调含 code/state）；
   代码与日志均不打印令牌。
@@ -432,7 +456,11 @@ cd frontend && npm run typecheck && npm test && npm run build
 - WMS 为存量最小扩展：门户侧已接入口/待办/角色，ERP 侧已接 wms-events
   消费，WMS 本体（8087/5179）由其自身实现 `/api/portal/todos` 顶层契约
   与 wms-events Outbox 后待办卡片自动变 ok，未起时只降级该卡。
-- access token 5 分钟过期后门户待办会降级（未做 refresh token 续期）；长会话场景后续加 refresh 轮换。
+- access token 静默刷新已实现（服务端 refresh + 轮换 + 401 重试 + re-login 信号，
+  单测 mock token 端点）；与真实 Keycloak 的刷新联调待有 Docker 环境按启动验证步骤核对
+  （含存量 realm 手动开启 Revoke Refresh Token）。
+- 事件核对报表：门户展示位与接口口径已预留（docs/事件契约总表.md §5），
+  各系统 `event-stats` 未实现前返回 not_connected，不展示假数据。
 - 前端生产托管方式（nginx 静态 vs BFF 同源）二选一待部署时定，样例已注明两种。
 - Keycloak 生产模式（`start` + 证书 + KC_HOSTNAME）未在本地验证，仅样例注释。
 

@@ -41,11 +41,14 @@ public class AuthController {
 
     private final PortalProperties props;
     private final IdTokenVerifier idTokenVerifier;
+    private final TokenRefresher tokenRefresher;
     private final RestTemplate restTemplate = new RestTemplate();
 
-    public AuthController(PortalProperties props, IdTokenVerifier idTokenVerifier) {
+    public AuthController(PortalProperties props, IdTokenVerifier idTokenVerifier,
+                          TokenRefresher tokenRefresher) {
         this.props = props;
         this.idTokenVerifier = idTokenVerifier;
+        this.tokenRefresher = tokenRefresher;
     }
 
     private String issuer() {
@@ -107,14 +110,13 @@ public class AuthController {
         try {
             Map<String, Object> tokens = exchangeCode(code, verifier);
             String idToken = (String) tokens.get("id_token");
-            String accessToken = (String) tokens.get("access_token");
             Map<String, Object> claims = idTokenVerifier.verify(idToken, expectedNonce);
 
             // 防 Session 固定攻击：登录成功后轮换 Session id
             request.changeSessionId();
             session.setAttribute(SessionKeys.USER, userFromClaims(claims));
-            session.setAttribute(SessionKeys.ACCESS_TOKEN, accessToken);
-            session.setAttribute(SessionKeys.ID_TOKEN, idToken);
+            // access + refresh + 到期时刻统一落服务端 Session，供静默刷新（见 TokenRefresher）
+            TokenRefresher.storeTokens(session, tokens, System.currentTimeMillis());
             log.info("门户登录成功 user={}", claims.get("preferred_username"));
             return redirect(URI.create(prefix(request) + "/"));
         } catch (Exception e) {
@@ -197,8 +199,7 @@ public class AuthController {
         HttpSession session = request.getSession(true);
         session.setAttribute(SessionKeys.USER, u);
         // 演示模式无真实令牌：待办聚合会以无令牌调用下游，下游拒绝时按 unavailable 降级
-        session.removeAttribute(SessionKeys.ACCESS_TOKEN);
-        session.removeAttribute(SessionKeys.ID_TOKEN);
+        TokenRefresher.clearTokens(session);
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("ok", true);
         body.put("username", u.getUsername());

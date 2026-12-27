@@ -28,6 +28,10 @@ public class PortalProperties {
         private String redirectUri;
         private String postLogoutRedirectUri;
         private String scope = "openid profile email";
+        // 静默刷新提前量（秒）：access token 距到期不足此值时先刷新再聚合；不申请 offline_access
+        private int refreshSkewSeconds = 30;
+        // token 端点刷新调用超时（毫秒）：超时按暂时不可用降级，不误报登录过期
+        private int refreshTimeoutMs = 3000;
         public boolean isEnabled() { return enabled; }
         public void setEnabled(boolean enabled) { this.enabled = enabled; }
         public String getIssuer() { return issuer; }
@@ -40,6 +44,10 @@ public class PortalProperties {
         public void setPostLogoutRedirectUri(String v) { this.postLogoutRedirectUri = v; }
         public String getScope() { return scope; }
         public void setScope(String scope) { this.scope = scope; }
+        public int getRefreshSkewSeconds() { return refreshSkewSeconds; }
+        public void setRefreshSkewSeconds(int v) { this.refreshSkewSeconds = v; }
+        public int getRefreshTimeoutMs() { return refreshTimeoutMs; }
+        public void setRefreshTimeoutMs(int v) { this.refreshTimeoutMs = v; }
     }
 
     public static class Demo {

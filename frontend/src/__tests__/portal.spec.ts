@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { visibleSystemsForRoles } from '../api/portal'
+import { todoStatusLabel, visibleSystemsForRoles } from '../api/portal'
 
 // 前端角色显隐镜像与 BFF SystemCatalog 同口径（权威在 BFF，此处防口径漂移）
 describe('visibleSystemsForRoles', () => {
@@ -61,5 +61,21 @@ describe('visibleSystemsForRoles', () => {
       'hr',
       'finance',
     ])
+  })
+})
+
+// 待办三态文案：令牌过期 / 无权限 / 系统不可用前端可辨
+describe('todoStatusLabel', () => {
+  const base = { system: 'erp', displayName: 'ERP', total: 0, items: [] }
+  it('ok 显示待办数', () => {
+    expect(todoStatusLabel({ ...base, status: 'ok', total: 3 })).toBe('待办 3 项')
+  })
+  it('401 令牌过期提示重新登录，403 提示无权限', () => {
+    expect(todoStatusLabel({ ...base, status: 'unauthorized', reason: 'token_expired' })).toContain('重新登录')
+    expect(todoStatusLabel({ ...base, status: 'unauthorized', reason: 'forbidden' })).toContain('无该系统访问权限')
+  })
+  it('系统不可用与超时分开提示', () => {
+    expect(todoStatusLabel({ ...base, status: 'unavailable', reason: 'unavailable' })).toContain('暂不可达')
+    expect(todoStatusLabel({ ...base, status: 'unavailable', reason: 'timeout' })).toContain('超时')
   })
 })

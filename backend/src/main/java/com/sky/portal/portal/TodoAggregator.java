@@ -9,6 +9,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.client.RestTemplate;
 
 import java.util.ArrayList;
@@ -28,8 +29,15 @@ import java.util.concurrent.TimeUnit;
  *   响应：{"system":"ordering","total":3,"items":[{"title":"待审批订货单","count":3,"link":"/orders?status=pending"}]}
  *   （顶层格式为统一契约；兼容旧 Result 包装 {"code":1,"msg":...,"data":{...}} 兜底解析）
  *
- * 降级口径：单系统超时/不可达/非 2xx/格式异常 → 该系统 status=unavailable、total=0、items=[]，
- * 其余系统正常返回，绝不整页报错。只聚合当前用户可见的系统（不可见不调用、不泄露存在性细节）。
+ * 降级口径（三种状态前端可辨）：
+ * - ok：正常返回待办；
+ * - unauthorized + reason=token_expired（下游 401）/ forbidden（下游 403）：
+ *   令牌问题而非系统故障。401 时先经 TokenRefresher 静默刷新一次并只重试
+ *   被拒的系统；刷新后仍 401 或刷新被拒，由聚合接口顶层给 re-login 信号。
+ * - unavailable + reason=timeout/unavailable/http_<码>：系统不可用/超时/5xx，
+ *   只降级该项，其余系统正常，绝不整页报错。
+ * 未登录不在本类处理（PortalController 直接 401 + authState=unauthenticated）。
+ * 只聚合当前用户可见的系统（不可见不调用、不泄露存在性细节）。
  * 令牌只进 Authorization 头，绝不拼 URL、绝不打日志。
  */
 @Component
@@ -78,26 +86,69 @@ public class TodoAggregator {
     }
 
     /**
-     * 聚合当前用户可见系统的待办。
+     * 401 后刷新令牌的回调：入参为被下游拒绝的 access token，
+     * 返回刷新后的新令牌；刷新失败/不适用返回 null（不再重试）。
+     */
+    @FunctionalInterface
+    public interface TokenRefresherCallback {
+        String refresh(String usedToken);
+    }
+
+    /**
+     * 聚合当前用户可见系统的待办（无 401 重试的兼容入口）。
      *
-     * @return 每系统一项：{system,displayName,status:ok|unavailable,total,items:[{title,count,link}]}
+     * @return 每系统一项：{system,displayName,status:ok|unauthorized|unavailable,
+     *         reason?:token_expired|forbidden|timeout|unavailable|http_<码>,total,items}
      */
     public List<Map<String, Object>> aggregate(List<String> roles, String accessToken) {
+        return aggregate(roles, accessToken, null);
+    }
+
+    /**
+     * 带 401 静默刷新重试的聚合：首轮并行调用；出现 401（token_expired）时
+     * 只刷新一次令牌，并只重试被拒的系统（其余结果保留），重试仍 401 则
+     * 该项保持 unauthorized，由调用方结合刷新结果决定是否要求重新登录。
+     */
+    public List<Map<String, Object>> aggregate(List<String> roles, String accessToken,
+                                               TokenRefresherCallback refresher) {
         List<SystemCatalog.SystemDef> visible = catalog.visibleSystems(roles);
+        List<Map<String, Object>> out = fetchAll(visible, accessToken);
+        List<Integer> unauthorizedIdx = new ArrayList<>();
+        for (int i = 0; i < out.size(); i++) {
+            if ("unauthorized".equals(out.get(i).get("status"))
+                    && "token_expired".equals(out.get(i).get("reason"))) {
+                unauthorizedIdx.add(i);
+            }
+        }
+        if (refresher != null && !unauthorizedIdx.isEmpty()) {
+            String newToken = refresher.refresh(accessToken);
+            if (newToken != null && !newToken.equals(accessToken)) {
+                List<SystemCatalog.SystemDef> retryDefs = new ArrayList<>();
+                for (int i : unauthorizedIdx) retryDefs.add(visible.get(i));
+                List<Map<String, Object>> retried = fetchAll(retryDefs, newToken);
+                for (int j = 0; j < unauthorizedIdx.size(); j++) {
+                    out.set(unauthorizedIdx.get(j), retried.get(j));
+                }
+            }
+        }
+        return out;
+    }
+
+    /** 并行调用一组系统；总等待上限 = 读超时 + 1s 缓冲，超时未完成按 unavailable 降级。 */
+    private List<Map<String, Object>> fetchAll(List<SystemCatalog.SystemDef> defs, String accessToken) {
         List<CompletableFuture<Map<String, Object>>> futures = new ArrayList<>();
-        for (SystemCatalog.SystemDef def : visible) {
+        for (SystemCatalog.SystemDef def : defs) {
             futures.add(CompletableFuture.supplyAsync(() -> fetchOne(def, accessToken), pool));
         }
-        // 总等待上限 = 读超时 + 1s 缓冲；超时未完成的按 unavailable 降级
         long deadlineMs = props.getTodos().getReadTimeoutMs() + 1000L;
         List<Map<String, Object>> out = new ArrayList<>();
-        for (int i = 0; i < visible.size(); i++) {
-            SystemCatalog.SystemDef def = visible.get(i);
+        for (int i = 0; i < defs.size(); i++) {
             try {
                 out.add(futures.get(i).get(deadlineMs, TimeUnit.MILLISECONDS));
             } catch (Exception e) {
-                log.warn("待办聚合超时降级 system={} err={}", def.system, e.getClass().getSimpleName());
-                out.add(unavailable(def));
+                log.warn("待办聚合超时降级 system={} err={}", defs.get(i).system,
+                        e.getClass().getSimpleName());
+                out.add(degraded(defs.get(i), "unavailable", "timeout"));
             }
         }
         return out;
@@ -109,7 +160,7 @@ public class TodoAggregator {
         try {
             Map body = unwrap(client.fetch(url, accessToken));
             if (body == null) {
-                return unavailable(def);
+                return degraded(def, "unavailable", "unavailable");
             }
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("system", def.system);
@@ -120,10 +171,17 @@ public class TodoAggregator {
             Object items = body.get("items");
             m.put("items", items instanceof List ? items : new ArrayList<>());
             return m;
+        } catch (HttpStatusCodeException e) {
+            // 只记系统名与状态码，不记令牌、不记响应体；401/403 与系统不可用分开，
+            // 前端据此区分「登录过期/无权限」与「系统维护」
+            int code = e.getRawStatusCode();
+            log.warn("待办聚合降级 system={} httpStatus={}", def.system, code);
+            if (code == 401) return degraded(def, "unauthorized", "token_expired");
+            if (code == 403) return degraded(def, "unauthorized", "forbidden");
+            return degraded(def, "unavailable", "http_" + code);
         } catch (Exception e) {
-            // 只记系统名与异常类型，不记令牌、不记响应体
             log.warn("待办聚合降级 system={} err={}", def.system, e.getClass().getSimpleName());
-            return unavailable(def);
+            return degraded(def, "unavailable", isTimeout(e) ? "timeout" : "unavailable");
         }
     }
 
@@ -140,14 +198,25 @@ public class TodoAggregator {
         return data instanceof Map ? (Map) data : body;
     }
 
-    private Map<String, Object> unavailable(SystemCatalog.SystemDef def) {
+    /** 降级项：status 区分 unauthorized（令牌/权限）与 unavailable（系统不可用），reason 给细分原因。 */
+    private Map<String, Object> degraded(SystemCatalog.SystemDef def, String status, String reason) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("system", def.system);
         m.put("displayName", def.displayName);
-        m.put("status", "unavailable");
+        m.put("status", status);
+        m.put("reason", reason);
         m.put("total", 0);
         m.put("items", new ArrayList<>());
         return m;
+    }
+
+    /** 沿异常链识别超时（连接/读取），与连接被拒等一般不可用区分。 */
+    private static boolean isTimeout(Throwable e) {
+        for (Throwable t = e; t != null; t = t.getCause()) {
+            String n = t.getClass().getSimpleName();
+            if (n.contains("Timeout") || n.contains("TimedOut")) return true;
+        }
+        return false;
     }
 
     private static String trimSlash(String s) {

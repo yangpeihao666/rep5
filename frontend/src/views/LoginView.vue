@@ -19,7 +19,9 @@ const DEMO_ROLES = [
 ]
 
 onMounted(async () => {
-  if (route.query.error) {
+  if (route.query.reason === 'token_expired') {
+    error.value = '登录已过期，请重新登录'
+  } else if (route.query.error) {
     error.value = '统一登录失败，请重试或联系管理员（' + String(route.query.error) + '）'
   }
   const me = await fetchMe()
