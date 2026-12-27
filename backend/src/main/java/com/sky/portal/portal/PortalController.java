@@ -77,7 +77,7 @@ public class PortalController {
     }
 
     /**
-     * 跨系统待办汇总：带 access token 调三系统 GET /api/portal/todos 并聚合。
+     * 跨系统待办汇总：带 access token 调各系统（含 HR 8085）GET /api/portal/todos 并聚合。
      * 单系统不可达降级为 unavailable（见 TodoAggregator），本接口恒 200（已登录时）。
      */
     @GetMapping("/portal/todos")

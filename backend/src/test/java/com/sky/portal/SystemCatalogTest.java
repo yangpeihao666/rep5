@@ -18,10 +18,12 @@ class SystemCatalogTest {
         props.getSystems().setOrderingBaseUrl("http://localhost:8080");
         props.getSystems().setErpBaseUrl("http://localhost:8081");
         props.getSystems().setMesBaseUrl("http://localhost:8084");
+        props.getSystems().setHrBaseUrl("http://localhost:8085");
         props.getSystems().setFinanceBaseUrl("http://localhost:8082");
         props.getSystems().setOrderingEntryUrl("http://localhost:8080/");
         props.getSystems().setErpEntryUrl("http://localhost:8081/");
         props.getSystems().setMesEntryUrl("http://localhost:5176/");
+        props.getSystems().setHrEntryUrl("http://localhost:8085/");
         props.getSystems().setFinanceEntryUrl("http://localhost:8082/");
         return new SystemCatalog(props);
     }
@@ -33,8 +35,8 @@ class SystemCatalogTest {
 
     @Test
     void groupAdminAndExecutiveSeeAll() {
-        assertEquals(List.of("ordering", "erp", "mes", "finance"), visible("group-admin"));
-        assertEquals(List.of("ordering", "erp", "mes", "finance"), visible("executive-readonly"));
+        assertEquals(List.of("ordering", "erp", "mes", "hr", "finance"), visible("group-admin"));
+        assertEquals(List.of("ordering", "erp", "mes", "hr", "finance"), visible("executive-readonly"));
     }
 
     @Test
@@ -52,9 +54,21 @@ class SystemCatalogTest {
     }
 
     @Test
+    void hrRolesSeeHrOnlyAndStoreManagerReused() {
+        // 人事管理员/普通员工只进 HR；HR 卡片地址：后端 8085 待办、入口 8085
+        assertEquals(List.of("hr"), visible("hr-admin"));
+        assertEquals(List.of("hr"), visible("employee"));
+        SystemCatalog.SystemDef hr = catalog().all().stream()
+                .filter(d -> "hr".equals(d.system)).findFirst().orElseThrow();
+        assertEquals("人事考勤系统", hr.displayName);
+        assertEquals("http://localhost:8085", hr.baseUrl);
+        assertEquals("http://localhost:8085/", hr.entryUrl);
+    }
+
+    @Test
     void storeManagerSeesAllThree() {
-        // 订货店长 + ERP 本店只读（MERCHANT）+ 财务本店损益只读
-        assertEquals(List.of("ordering", "erp", "finance"), visible("store-manager"));
+        // 订货店长 + ERP 本店只读（MERCHANT）+ HR 本店排班审批（store-manager 复用）+ 财务本店损益只读
+        assertEquals(List.of("ordering", "erp", "hr", "finance"), visible("store-manager"));
     }
 
     @Test
@@ -88,7 +102,7 @@ class SystemCatalogTest {
 
     @Test
     void multipleRolesUnion() {
-        assertEquals(List.of("ordering", "erp", "finance"),
+        assertEquals(List.of("ordering", "erp", "hr", "finance"),
                 visible("warehouse", "cashier", "store-manager"));
         assertEquals(List.of("erp", "mes"), visible("warehouse", "operator"));
     }

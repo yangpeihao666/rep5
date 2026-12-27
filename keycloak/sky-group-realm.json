@@ -34,7 +34,7 @@
       },
       {
         "name": "store-manager",
-        "description": "店长：本店订货 + 本店财务损益查看"
+        "description": "店长：本店订货 + 本店财务损益查看 + 本店排班审批（HR 复用）"
       },
       {
         "name": "procurement-specialist",
@@ -73,8 +73,16 @@
         "description": "收银：财务收银相关"
       },
       {
+        "name": "hr-admin",
+        "description": "人事管理员：人事考勤排班全集团管理、月结人件费"
+      },
+      {
+        "name": "employee",
+        "description": "普通员工：本人考勤/排班/请假（人事考勤系统）"
+      },
+      {
         "name": "executive-readonly",
-        "description": "高管只读：各系统只读（含中央厨房 MES）"
+        "description": "高管只读：各系统只读（含中央厨房 MES 与人事考勤 HR）"
       }
     ]
   },
@@ -193,6 +201,17 @@
           "consentRequired": false,
           "config": {
             "included.custom.audience": "mes",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        },
+        {
+          "name": "audience-hr",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "hr",
             "id.token.claim": "false",
             "access.token.claim": "true"
           }
@@ -540,6 +559,127 @@
           "consentRequired": false,
           "config": {
             "included.custom.audience": "mes",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        },
+        {
+          "name": "realm-roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "multivalued": "true",
+            "userinfo.token.claim": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "realm_access.roles",
+            "jsonType.label": "String"
+          }
+        }
+      ],
+      "defaultClientScopes": [
+        "openid",
+        "profile",
+        "email",
+        "roles"
+      ],
+      "optionalClientScopes": []
+    },
+    {
+      "clientId": "hr",
+      "name": "人事考勤系统",
+      "enabled": true,
+      "publicClient": true,
+      "bearerOnly": false,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "frontchannelLogout": true,
+      "protocol": "openid-connect",
+      "redirectUris": [
+        "http://localhost:8085/",
+        "http://localhost:8085/*",
+        "http://localhost:5177/",
+        "http://localhost:5177/*",
+        "http://localhost/hr/*"
+      ],
+      "webOrigins": [
+        "http://localhost:8085",
+        "http://localhost:5177",
+        "http://localhost"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:8085/##http://localhost:5177/##http://localhost/hr/",
+        "access.token.lifespan": "300",
+        "oauth2.device.authorization.grant.enabled": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "storeCode",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "userinfo.token.claim": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "storeCode",
+            "jsonType.label": "String",
+            "user.attribute": "storeCode"
+          }
+        },
+        {
+          "name": "regionCode",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "userinfo.token.claim": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "regionCode",
+            "jsonType.label": "String",
+            "user.attribute": "regionCode"
+          }
+        },
+        {
+          "name": "costCenter",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "userinfo.token.claim": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "costCenter",
+            "jsonType.label": "String",
+            "user.attribute": "costCenter"
+          }
+        },
+        {
+          "name": "warehouseCode",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "userinfo.token.claim": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "warehouseCode",
+            "jsonType.label": "String",
+            "user.attribute": "warehouseCode"
+          }
+        },
+        {
+          "name": "audience-hr",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "hr",
             "id.token.claim": "false",
             "access.token.claim": "true"
           }
@@ -1028,6 +1168,61 @@
       ],
       "realmRoles": [
         "cashier"
+      ],
+      "attributes": {
+        "storeCode": [
+          "SH001"
+        ],
+        "regionCode": [
+          "EAST"
+        ],
+        "costCenter": [
+          "CC-SH001"
+        ]
+      }
+    },
+    {
+      "username": "hr.admin",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "人事",
+      "lastName": "集团",
+      "email": "hr.admin@sky-group.example.com",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Demo@12345",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "hr-admin"
+      ],
+      "attributes": {
+        "regionCode": [
+          "HQ"
+        ],
+        "costCenter": [
+          "CC-HR"
+        ]
+      }
+    },
+    {
+      "username": "employee",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "员工",
+      "lastName": "门店",
+      "email": "employee@sky-group.example.com",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Demo@12345",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "employee"
       ],
       "attributes": {
         "storeCode": [

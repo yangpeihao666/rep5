@@ -20,6 +20,9 @@ import java.util.Set;
  *   为 MERCHANT 本店只读，须 storeCode；finance 系列/executive 为 FINANCE 只读；cashier 拒绝）
  * - MES mes      ：中央厨房生产岗 production-manager/operator/quality +
  *   集团管理员 + 高管只读；其余角色无卡片（生产现场系统，不对门店/财务岗开放）
+ * - HR hr        ：人事管理员 hr-admin（全集团人事考勤排班）+ 普通员工 employee
+ *   （本人考勤/排班/请假）+ 店长 store-manager 复用（本店排班审批，须 storeCode）
+ *   + 集团管理员 + 高管只读；其余角色无卡片（人事数据敏感，不对采购/仓库/财务岗开放）
  * - 财务 finance ：集团管理员、财务会计、财务复核、收银、高管只读、店长（本店损益只读）；
  *   hq-purchasing/area-manager/procurement-specialist/warehouse/logistics 明确拒绝
  * 前提：订货须有同名本地员工档案且集团角色交集非空（见门户 README 启动验证步骤），
@@ -30,7 +33,7 @@ import java.util.Set;
 public class SystemCatalog {
 
     public static class SystemDef {
-        public final String system;       // ordering / erp / mes / finance
+        public final String system;       // ordering / erp / mes / hr / finance
         public final String displayName;  // 中文名
         public final String description;
         public final String baseUrl;      // BFF 服务端调待办 API 用
@@ -87,6 +90,11 @@ public class SystemCatalog {
                 s.getMesBaseUrl(), s.getMesEntryUrl(),
                 Set.of("production-manager", "operator", "quality",
                         "group-admin", "executive-readonly")));
+        all.add(new SystemDef("hr", "人事考勤系统",
+                "员工档案、考勤排班、请假审批与月结人件费",
+                s.getHrBaseUrl(), s.getHrEntryUrl(),
+                Set.of("hr-admin", "employee", "store-manager",
+                        "group-admin", "executive-readonly")));
         all.add(new SystemDef("finance", "财务系统",
                 "总账凭证、应付三单匹配、门店损益与预算",
                 s.getFinanceBaseUrl(), s.getFinanceEntryUrl(),
@@ -94,7 +102,7 @@ public class SystemCatalog {
                         "cashier", "executive-readonly", "store-manager")));
     }
 
-    /** 当前用户可见的系统（保持订货→ERP→MES→财务顺序）。 */
+    /** 当前用户可见的系统（保持订货→ERP→MES→HR→财务顺序）。 */
     public List<SystemDef> visibleSystems(List<String> roles) {
         List<SystemDef> out = new ArrayList<>();
         for (SystemDef d : all) {
@@ -112,5 +120,6 @@ public class SystemCatalog {
             "group-admin", "hq-purchasing", "area-manager", "store-manager",
             "procurement-specialist", "warehouse", "logistics",
             "production-manager", "operator", "quality",
-            "finance-accountant", "finance-reviewer", "cashier", "executive-readonly");
+            "finance-accountant", "finance-reviewer", "cashier",
+            "hr-admin", "employee", "executive-readonly");
 }

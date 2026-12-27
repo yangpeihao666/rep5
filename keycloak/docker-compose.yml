@@ -2,9 +2,9 @@
 # 版本选型：Keycloak 26.0.7（26.0 线稳定补丁版，Quarkus 发行版），固定小版本避免自动升级踩坑；
 # 升级时先在测试环境验证 realm 导入与各系统 OIDC 回调，再改此处 tag。
 # 启动：docker compose up -d   管理台：http://localhost:8180/auth/admin （经 nginx 时为 /auth/admin）
-# 首次启动自动导入 sky-group-realm.json（realm: sky-group，含 5 clients / 14 roles / 14 演示用户，含 MES）。
+# 首次启动自动导入 sky-group-realm.json（realm: sky-group，含 6 clients / 16 roles / 16 演示用户，含 MES 与 HR）。
 # 存量环境 realm 已存在时改 JSON 不会自动重导：须删卷重导（docker compose down -v 后 up，
-# 会清 Keycloak 全部数据）或在管理台手动补角色/client/用户，详见门户 README「MES 接入增量」。
+# 会清 Keycloak 全部数据）或在管理台手动补角色/client/用户，详见门户 README「MES/HR 接入增量」。
 # 生产注意：改管理员密码、删除演示用户、KC_HOSTNAME 设真实域名并启用 https（见 README 安全口径）。
 services:
   keycloak-db:

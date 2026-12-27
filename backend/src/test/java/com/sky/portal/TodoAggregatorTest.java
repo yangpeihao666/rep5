@@ -20,10 +20,12 @@ class TodoAggregatorTest {
         props.getSystems().setOrderingBaseUrl("http://localhost:8080");
         props.getSystems().setErpBaseUrl("http://localhost:8081");
         props.getSystems().setMesBaseUrl("http://localhost:8084");
+        props.getSystems().setHrBaseUrl("http://localhost:8085");
         props.getSystems().setFinanceBaseUrl("http://localhost:8082");
         props.getSystems().setOrderingEntryUrl("http://localhost:8080/");
         props.getSystems().setErpEntryUrl("http://localhost:8081/");
         props.getSystems().setMesEntryUrl("http://localhost:5176/");
+        props.getSystems().setHrEntryUrl("http://localhost:8085/");
         props.getSystems().setFinanceEntryUrl("http://localhost:8082/");
         props.getTodos().setConnectTimeoutMs(200);
         props.getTodos().setReadTimeoutMs(500);
@@ -46,14 +48,15 @@ class TodoAggregatorTest {
                 throw new RuntimeException("连接被拒绝（模拟 ERP 不可达）");
             }
             String system = url.contains("8080") ? "ordering"
-                    : url.contains("8084") ? "mes" : "finance";
+                    : url.contains("8084") ? "mes"
+                    : url.contains("8085") ? "hr" : "finance";
             return Map.of("system", system, "total", 3,
                     "items", List.of(Map.of("title", "待处理", "count", 3, "link", "/todo")));
         });
 
         List<Map<String, Object>> result = agg.aggregate(List.of("group-admin"), "token-x");
 
-        assertEquals(4, result.size(), "四系统都应有结果，不整页报错");
+        assertEquals(5, result.size(), "五系统都应有结果，不整页报错");
         assertEquals("ok", result.get(0).get("status"));
         assertEquals(3, result.get(0).get("total"));
         assertEquals("unavailable", result.get(1).get("status"), "ERP 应降级");
@@ -61,7 +64,9 @@ class TodoAggregatorTest {
         assertTrue(((List<?>) result.get(1).get("items")).isEmpty());
         assertEquals("mes", result.get(2).get("system"), "待办聚合自动含 MES");
         assertEquals("ok", result.get(2).get("status"), "MES 不受 ERP 故障影响");
-        assertEquals("ok", result.get(3).get("status"), "财务不受 ERP 故障影响");
+        assertEquals("hr", result.get(3).get("system"), "待办聚合自动含 HR");
+        assertEquals("ok", result.get(3).get("status"), "HR 不受 ERP 故障影响");
+        assertEquals("ok", result.get(4).get("status"), "财务不受 ERP 故障影响");
     }
 
     @Test
@@ -71,7 +76,7 @@ class TodoAggregatorTest {
             throw new RuntimeException("全部不可达");
         });
         List<Map<String, Object>> result = agg.aggregate(List.of("group-admin"), null);
-        assertEquals(4, result.size());
+        assertEquals(5, result.size());
         result.forEach(r -> assertEquals("unavailable", r.get("status")));
     }
 
@@ -102,6 +107,22 @@ class TodoAggregatorTest {
     }
 
     @Test
+    void employeeRoleQueriesHrTodosOnly() throws Exception {
+        TodoAggregator agg = aggregator();
+        inject(agg, (url, token) -> {
+            // 只应调用 HR 后端 8085 的待办接口
+            assertTrue(url.startsWith("http://localhost:8085/api/portal/todos"), url);
+            return Map.of("system", "hr", "total", 1,
+                    "items", List.of(Map.of("title", "待审批请假", "count", 1, "link", "/leave")));
+        });
+        List<Map<String, Object>> result = agg.aggregate(List.of("employee"), "t");
+        assertEquals(1, result.size());
+        assertEquals("hr", result.get(0).get("system"));
+        assertEquals("人事考勤系统", result.get(0).get("displayName"));
+        assertEquals(1, result.get(0).get("total"));
+    }
+
+    @Test
     void legacyResultWrappedBodyIsUnwrapped() throws Exception {
         // 旧版订货返回 Result 包装 {code,msg,data:{system,total,items}}，BFF 兜底解包
         TodoAggregator agg = aggregator();
@@ -110,8 +131,8 @@ class TodoAggregatorTest {
                         "items", List.of(Map.of("title", "待审批订货单", "count", 5,
                                 "link", "/admin/#/groupRequisitions")))));
         List<Map<String, Object>> result = agg.aggregate(List.of("store-manager"), "t");
-        // store-manager 可见订货+ERP+财务（与三系统准入对齐），三项均解包成功
-        assertEquals(3, result.size());
+        // store-manager 可见订货+ERP+HR+财务（与各系统准入对齐），四项均解包成功
+        assertEquals(4, result.size());
         result.forEach(r -> {
             assertEquals("ok", r.get("status"));
             assertEquals(5, r.get("total"));
