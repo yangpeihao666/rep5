@@ -19,11 +19,13 @@ class SystemCatalogTest {
         props.getSystems().setErpBaseUrl("http://localhost:8081");
         props.getSystems().setMesBaseUrl("http://localhost:8084");
         props.getSystems().setHrBaseUrl("http://localhost:8085");
+        props.getSystems().setTmsBaseUrl("http://localhost:8086");
         props.getSystems().setFinanceBaseUrl("http://localhost:8082");
         props.getSystems().setOrderingEntryUrl("http://localhost:8080/");
         props.getSystems().setErpEntryUrl("http://localhost:8081/");
         props.getSystems().setMesEntryUrl("http://localhost:5176/");
         props.getSystems().setHrEntryUrl("http://localhost:8085/");
+        props.getSystems().setTmsEntryUrl("http://localhost:5178/");
         props.getSystems().setFinanceEntryUrl("http://localhost:8082/");
         return new SystemCatalog(props);
     }
@@ -35,8 +37,8 @@ class SystemCatalogTest {
 
     @Test
     void groupAdminAndExecutiveSeeAll() {
-        assertEquals(List.of("ordering", "erp", "mes", "hr", "finance"), visible("group-admin"));
-        assertEquals(List.of("ordering", "erp", "mes", "hr", "finance"), visible("executive-readonly"));
+        assertEquals(List.of("ordering", "erp", "mes", "hr", "tms", "finance"), visible("group-admin"));
+        assertEquals(List.of("ordering", "erp", "mes", "hr", "tms", "finance"), visible("executive-readonly"));
     }
 
     @Test
@@ -63,6 +65,20 @@ class SystemCatalogTest {
         assertEquals("人事考勤系统", hr.displayName);
         assertEquals("http://localhost:8085", hr.baseUrl);
         assertEquals("http://localhost:8085/", hr.entryUrl);
+    }
+
+    @Test
+    void tmsRolesSeeTmsOnly() {
+        // 调度/司机只进 TMS；TMS 卡片地址：后端 8086 待办、前端入口 5178
+        assertEquals(List.of("tms"), visible("dispatcher"));
+        assertEquals(List.of("tms"), visible("driver"));
+        SystemCatalog.SystemDef tms = catalog().all().stream()
+                .filter(d -> "tms".equals(d.system)).findFirst().orElseThrow();
+        assertEquals("物流配送 TMS", tms.displayName);
+        assertEquals("http://localhost:8086", tms.baseUrl);
+        assertEquals("http://localhost:5178/", tms.entryUrl);
+        // 既有 logistics（订货物流配送/ERP 拣货）不自动获得 TMS 卡片，TMS 准入只认 dispatcher/driver
+        assertEquals(List.of("ordering", "erp"), visible("logistics"));
     }
 
     @Test

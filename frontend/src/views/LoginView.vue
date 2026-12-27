@@ -14,7 +14,7 @@ const DEMO_ROLES = [
   'group-admin', 'hq-purchasing', 'area-manager', 'store-manager',
   'procurement-specialist', 'warehouse', 'logistics',
   'production-manager', 'operator', 'quality',
-  'hr-admin', 'employee',
+  'hr-admin', 'employee', 'dispatcher', 'driver',
   'finance-accountant', 'finance-reviewer', 'cashier', 'executive-readonly',
 ]
 
@@ -48,7 +48,7 @@ async function goDemoLogin() {
   <main class="login">
     <section class="panel">
       <h1>餐饮集团统一门户</h1>
-      <p class="sub">订货 · 供应链 ERP · 中央厨房 MES · 人事考勤 · 财务，一次登录，单点通行</p>
+      <p class="sub">订货 · 供应链 ERP · 中央厨房 MES · 人事考勤 · 物流配送 TMS · 财务，一次登录，单点通行</p>
       <p v-if="error" class="error">{{ error }}</p>
       <button class="primary" @click="goUnifiedLogin">集团统一登录</button>
       <!-- 本地演示模式：仅 BFF 关闭 OIDC 且开启 demo 时出现，生产不显示 -->

@@ -81,6 +81,14 @@
         "description": "普通员工：本人考勤/排班/请假（人事考勤系统）"
       },
       {
+        "name": "dispatcher",
+        "description": "调度：物流配送 TMS 排线派车、配送异常处置"
+      },
+      {
+        "name": "driver",
+        "description": "司机：物流配送 TMS 本人配送任务、签收与异常上报"
+      },
+      {
         "name": "executive-readonly",
         "description": "高管只读：各系统只读（含中央厨房 MES 与人事考勤 HR）"
       }
@@ -212,6 +220,17 @@
           "consentRequired": false,
           "config": {
             "included.custom.audience": "hr",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        },
+        {
+          "name": "audience-tms",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "tms",
             "id.token.claim": "false",
             "access.token.claim": "true"
           }
@@ -680,6 +699,127 @@
           "consentRequired": false,
           "config": {
             "included.custom.audience": "hr",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        },
+        {
+          "name": "realm-roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "multivalued": "true",
+            "userinfo.token.claim": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "realm_access.roles",
+            "jsonType.label": "String"
+          }
+        }
+      ],
+      "defaultClientScopes": [
+        "openid",
+        "profile",
+        "email",
+        "roles"
+      ],
+      "optionalClientScopes": []
+    },
+    {
+      "clientId": "tms",
+      "name": "物流配送 TMS",
+      "enabled": true,
+      "publicClient": true,
+      "bearerOnly": false,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "frontchannelLogout": true,
+      "protocol": "openid-connect",
+      "redirectUris": [
+        "http://localhost:8086/",
+        "http://localhost:8086/*",
+        "http://localhost:5178/",
+        "http://localhost:5178/*",
+        "http://localhost/tms/*"
+      ],
+      "webOrigins": [
+        "http://localhost:8086",
+        "http://localhost:5178",
+        "http://localhost"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:8086/##http://localhost:5178/##http://localhost/tms/",
+        "access.token.lifespan": "300",
+        "oauth2.device.authorization.grant.enabled": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "storeCode",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "userinfo.token.claim": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "storeCode",
+            "jsonType.label": "String",
+            "user.attribute": "storeCode"
+          }
+        },
+        {
+          "name": "regionCode",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "userinfo.token.claim": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "regionCode",
+            "jsonType.label": "String",
+            "user.attribute": "regionCode"
+          }
+        },
+        {
+          "name": "costCenter",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "userinfo.token.claim": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "costCenter",
+            "jsonType.label": "String",
+            "user.attribute": "costCenter"
+          }
+        },
+        {
+          "name": "warehouseCode",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "userinfo.token.claim": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "warehouseCode",
+            "jsonType.label": "String",
+            "user.attribute": "warehouseCode"
+          }
+        },
+        {
+          "name": "audience-tms",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "tms",
             "id.token.claim": "false",
             "access.token.claim": "true"
           }
@@ -1233,6 +1373,64 @@
         ],
         "costCenter": [
           "CC-SH001"
+        ]
+      }
+    },
+    {
+      "username": "dispatcher",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "调度",
+      "lastName": "物流",
+      "email": "dispatcher@sky-group.example.com",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Demo@12345",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "dispatcher"
+      ],
+      "attributes": {
+        "warehouseCode": [
+          "WH-CENTRAL"
+        ],
+        "regionCode": [
+          "EAST"
+        ],
+        "costCenter": [
+          "CC-LOG"
+        ]
+      }
+    },
+    {
+      "username": "driver",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "司机",
+      "lastName": "物流",
+      "email": "driver@sky-group.example.com",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Demo@12345",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "driver"
+      ],
+      "attributes": {
+        "warehouseCode": [
+          "WH-CENTRAL"
+        ],
+        "regionCode": [
+          "EAST"
+        ],
+        "costCenter": [
+          "CC-LOG"
         ]
       }
     },

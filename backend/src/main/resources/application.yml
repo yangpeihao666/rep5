@@ -47,13 +47,17 @@ portal:
     mes-base-url: ${MES_BASE_URL:http://localhost:8084}
     # 人事考勤排班 HR 后端 8085：待办聚合自动含 hr（GET /api/portal/todos 同契约）
     hr-base-url: ${HR_BASE_URL:http://localhost:8085}
+    # 物流配送 TMS 后端 8086：待办聚合自动含 tms（GET /api/portal/todos 同契约）
+    tms-base-url: ${TMS_BASE_URL:http://localhost:8086}
     finance-base-url: ${FINANCE_BASE_URL:http://localhost:8082}
-    # 入口卡片跳转地址（浏览器侧）：本地直连默认订货前端 5173/admin、ERP 前端 5174、MES 前端 5176、HR 8085、财务 8082；经 nginx 时改 /ordering、/mes、/hr 等相对路径
+    # 入口卡片跳转地址（浏览器侧）：本地直连默认订货前端 5173/admin、ERP 前端 5174、MES 前端 5176、HR 8085、TMS 前端 5178、财务 8082；经 nginx 时改 /ordering、/mes、/hr、/tms 等相对路径
     ordering-entry-url: ${ORDERING_ENTRY_URL:http://localhost:5173/admin/}
     erp-entry-url: ${ERP_ENTRY_URL:http://localhost:5174/}
     mes-entry-url: ${MES_ENTRY_URL:http://localhost:5176/}
     # HR 入口默认后端同址 8085；前端独立部署时改 HR_ENTRY_URL，经 nginx 改 /hr/
     hr-entry-url: ${HR_ENTRY_URL:http://localhost:8085/}
+    # TMS 入口默认前端 5178；经 nginx 改 /tms/
+    tms-entry-url: ${TMS_ENTRY_URL:http://localhost:5178/}
     finance-entry-url: ${FINANCE_ENTRY_URL:http://localhost:8082/}
   todos:
     # 单系统待办调用超时：超时/不可达只降级该卡片为 unavailable，不整页报错

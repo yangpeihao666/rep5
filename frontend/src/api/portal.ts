@@ -15,7 +15,7 @@ export interface Me {
 }
 
 export interface SystemCard {
-  system: 'ordering' | 'erp' | 'mes' | 'hr' | 'finance'
+  system: 'ordering' | 'erp' | 'mes' | 'hr' | 'tms' | 'finance'
   displayName: string
   description: string
   entryUrl: string
@@ -82,7 +82,7 @@ export async function demoLogin(role: string): Promise<boolean> {
  * 仅供前端单测与无 BFF 时的降级展示参考；权威过滤在 BFF，前端隐藏不等于权限控制。
  */
 export const ROLE_VISIBLE_SYSTEMS: Record<string, string[]> = {
-  'group-admin': ['ordering', 'erp', 'mes', 'hr', 'finance'],
+  'group-admin': ['ordering', 'erp', 'mes', 'hr', 'tms', 'finance'],
   'hq-purchasing': ['ordering', 'erp'],
   'area-manager': ['ordering', 'erp'],
   // 店长复用进 HR 做本店排班审批（与 BFF SystemCatalog 同口径）
@@ -97,14 +97,17 @@ export const ROLE_VISIBLE_SYSTEMS: Record<string, string[]> = {
   // 人事岗/普通员工只进 HR（与 BFF SystemCatalog 同口径）
   'hr-admin': ['hr'],
   employee: ['hr'],
+  // 调度/司机只进 TMS（与 BFF SystemCatalog 同口径）
+  dispatcher: ['tms'],
+  driver: ['tms'],
   'finance-accountant': ['finance'],
   'finance-reviewer': ['finance'],
   cashier: ['finance'],
-  'executive-readonly': ['ordering', 'erp', 'mes', 'hr', 'finance'],
+  'executive-readonly': ['ordering', 'erp', 'mes', 'hr', 'tms', 'finance'],
 }
 
 export function visibleSystemsForRoles(roles: string[]): string[] {
-  const order = ['ordering', 'erp', 'mes', 'hr', 'finance']
+  const order = ['ordering', 'erp', 'mes', 'hr', 'tms', 'finance']
   const set = new Set<string>()
   for (const role of roles) {
     for (const s of ROLE_VISIBLE_SYSTEMS[role] ?? []) set.add(s)

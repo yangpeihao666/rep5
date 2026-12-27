@@ -21,11 +21,13 @@ class TodoAggregatorTest {
         props.getSystems().setErpBaseUrl("http://localhost:8081");
         props.getSystems().setMesBaseUrl("http://localhost:8084");
         props.getSystems().setHrBaseUrl("http://localhost:8085");
+        props.getSystems().setTmsBaseUrl("http://localhost:8086");
         props.getSystems().setFinanceBaseUrl("http://localhost:8082");
         props.getSystems().setOrderingEntryUrl("http://localhost:8080/");
         props.getSystems().setErpEntryUrl("http://localhost:8081/");
         props.getSystems().setMesEntryUrl("http://localhost:5176/");
         props.getSystems().setHrEntryUrl("http://localhost:8085/");
+        props.getSystems().setTmsEntryUrl("http://localhost:5178/");
         props.getSystems().setFinanceEntryUrl("http://localhost:8082/");
         props.getTodos().setConnectTimeoutMs(200);
         props.getTodos().setReadTimeoutMs(500);
@@ -49,14 +51,15 @@ class TodoAggregatorTest {
             }
             String system = url.contains("8080") ? "ordering"
                     : url.contains("8084") ? "mes"
-                    : url.contains("8085") ? "hr" : "finance";
+                    : url.contains("8085") ? "hr"
+                    : url.contains("8086") ? "tms" : "finance";
             return Map.of("system", system, "total", 3,
                     "items", List.of(Map.of("title", "待处理", "count", 3, "link", "/todo")));
         });
 
         List<Map<String, Object>> result = agg.aggregate(List.of("group-admin"), "token-x");
 
-        assertEquals(5, result.size(), "五系统都应有结果，不整页报错");
+        assertEquals(6, result.size(), "六系统都应有结果，不整页报错");
         assertEquals("ok", result.get(0).get("status"));
         assertEquals(3, result.get(0).get("total"));
         assertEquals("unavailable", result.get(1).get("status"), "ERP 应降级");
@@ -66,7 +69,9 @@ class TodoAggregatorTest {
         assertEquals("ok", result.get(2).get("status"), "MES 不受 ERP 故障影响");
         assertEquals("hr", result.get(3).get("system"), "待办聚合自动含 HR");
         assertEquals("ok", result.get(3).get("status"), "HR 不受 ERP 故障影响");
-        assertEquals("ok", result.get(4).get("status"), "财务不受 ERP 故障影响");
+        assertEquals("tms", result.get(4).get("system"), "待办聚合自动含 TMS");
+        assertEquals("ok", result.get(4).get("status"), "TMS 不受 ERP 故障影响");
+        assertEquals("ok", result.get(5).get("status"), "财务不受 ERP 故障影响");
     }
 
     @Test
@@ -76,7 +81,7 @@ class TodoAggregatorTest {
             throw new RuntimeException("全部不可达");
         });
         List<Map<String, Object>> result = agg.aggregate(List.of("group-admin"), null);
-        assertEquals(5, result.size());
+        assertEquals(6, result.size());
         result.forEach(r -> assertEquals("unavailable", r.get("status")));
     }
 
@@ -120,6 +125,22 @@ class TodoAggregatorTest {
         assertEquals("hr", result.get(0).get("system"));
         assertEquals("人事考勤系统", result.get(0).get("displayName"));
         assertEquals(1, result.get(0).get("total"));
+    }
+
+    @Test
+    void driverRoleQueriesTmsTodosOnly() throws Exception {
+        TodoAggregator agg = aggregator();
+        inject(agg, (url, token) -> {
+            // 只应调用 TMS 后端 8086 的待办接口
+            assertTrue(url.startsWith("http://localhost:8086/api/portal/todos"), url);
+            return Map.of("system", "tms", "total", 2,
+                    "items", List.of(Map.of("title", "待签收配送单", "count", 2, "link", "/tasks")));
+        });
+        List<Map<String, Object>> result = agg.aggregate(List.of("driver"), "t");
+        assertEquals(1, result.size());
+        assertEquals("tms", result.get(0).get("system"));
+        assertEquals("物流配送 TMS", result.get(0).get("displayName"));
+        assertEquals(2, result.get(0).get("total"));
     }
 
     @Test

@@ -55,11 +55,14 @@ public class PortalProperties {
         private String mesBaseUrl;
         // 人事考勤排班 HR：后端 8085（待办 API），入口默认同址 8085（前端独立部署时改 HR_ENTRY_URL）
         private String hrBaseUrl;
+        // 物流配送 TMS：后端 8086（待办 API），前端入口 5178
+        private String tmsBaseUrl;
         private String financeBaseUrl;
         private String orderingEntryUrl;
         private String erpEntryUrl;
         private String mesEntryUrl;
         private String hrEntryUrl;
+        private String tmsEntryUrl;
         private String financeEntryUrl;
         public String getOrderingBaseUrl() { return orderingBaseUrl; }
         public void setOrderingBaseUrl(String v) { this.orderingBaseUrl = v; }
@@ -79,6 +82,10 @@ public class PortalProperties {
         public void setHrBaseUrl(String v) { this.hrBaseUrl = v; }
         public String getHrEntryUrl() { return hrEntryUrl; }
         public void setHrEntryUrl(String v) { this.hrEntryUrl = v; }
+        public String getTmsBaseUrl() { return tmsBaseUrl; }
+        public void setTmsBaseUrl(String v) { this.tmsBaseUrl = v; }
+        public String getTmsEntryUrl() { return tmsEntryUrl; }
+        public void setTmsEntryUrl(String v) { this.tmsEntryUrl = v; }
         public String getFinanceEntryUrl() { return financeEntryUrl; }
         public void setFinanceEntryUrl(String v) { this.financeEntryUrl = v; }
     }
