@@ -285,3 +285,5 @@ cd frontend && npm run typecheck && npm test && npm run build
 - access token 5 分钟过期后门户待办会降级（未做 refresh token 续期）；长会话场景后续加 refresh 轮换。
 - 前端生产托管方式（nginx 静态 vs BFF 同源）二选一待部署时定，样例已注明两种。
 - Keycloak 生产模式（`start` + 证书 + KC_HOSTNAME）未在本地验证，仅样例注释。
+
+> 五系统联调脚本与报告见 [integration-test/](integration-test/README.md)（2026-12-27 全链实跑归档）。
